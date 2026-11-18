@@ -356,6 +356,44 @@ describe("javascript_tool", () => {
   });
 });
 
+describe("gif_creator", () => {
+  const framesIn = (bytes) => {
+    let count = 0;
+    for (let i = 0; i + 1 < bytes.length; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4) count++;
+    return count;
+  };
+
+  test("records actions and downloads them as an animated GIF", async () => {
+    const tabId = await openTab("/input.html");
+    assert.match(textOf(await h.call("gif_creator", { tabId, action: "start_recording" })), /^Recording started/);
+    await h.call("computer", { tabId, action: "screenshot" });
+    await h.call("computer", { tabId, action: "left_click", coordinate: [40, 40] });
+    await h.call("navigate", { tabId, url: `${h.fixtures.a}/basic.html` });
+    await h.call("read_page", { tabId });
+    await h.call("computer", { tabId, action: "screenshot" });
+    assert.equal(textOf(await h.call("gif_creator", { tabId, action: "stop_recording" })), "Recording stopped with 4 frame(s).");
+    const saved = textOf(await h.call("gif_creator", { tabId, action: "export", download: true, filename: "e2e-recording.gif" }));
+    const file = /to (.+e2e-recording\.gif)$/.exec(saved)?.[1];
+    assert.ok(file, saved);
+    const bytes = fs.readFileSync(file);
+    assert.equal(bytes.subarray(0, 6).toString("latin1"), "GIF89a");
+    assert.equal(framesIn(bytes), 4);
+    assert.match(textOf(await h.call("gif_creator", { tabId, action: "clear" })), /^Discarded 4 frame\(s\)$/);
+  });
+
+  test("drops the GIF on a page and refuses to export without frames", async () => {
+    const tabId = await openTab("/drop.html");
+    await h.call("gif_creator", { tabId, action: "start_recording" });
+    await h.call("computer", { tabId, action: "screenshot" });
+    await h.call("gif_creator", { tabId, action: "stop_recording" });
+    assert.match(textOf(await h.call("gif_creator", { tabId, action: "export", coordinate: [200, 150], filename: "demo.gif", options: { showWatermark: false, quality: 20 } })), /^Dropped demo\.gif on <div> \(1 frame\(s\), \d+ KB\)$/);
+    assert.match(textOf(await h.call("get_page_text", { tabId })), /dropped demo\.gif \d+ image\/gif/);
+    await h.call("gif_creator", { tabId, action: "clear" });
+    const empty = await h.call("gif_creator", { tabId, action: "export", download: true });
+    assert.equal(empty.isError, true);
+  });
+});
+
 describe("browser selection", () => {
   test("lists the connected Firefox, selects it by ID and reports when there is nothing to switch to", async () => {
     const [browser] = JSON.parse(textOf(await h.call("list_connected_browsers")));

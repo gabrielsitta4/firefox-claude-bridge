@@ -19,9 +19,9 @@ function fakeBridge(handler) {
   return { calls, call: async (tool, args, timeoutMs) => { calls.push({ tool, args, timeoutMs }); return handler(tool, args); } };
 }
 
-test("the 19 tools have unique names and object input schemas", () => {
-  assert.equal(TOOLS.length, 19);
-  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 19);
+test("the 20 tools have unique names and object input schemas", () => {
+  assert.equal(TOOLS.length, 20);
+  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 20);
   for (const tool of TOOLS) assert.equal(tool.inputSchema.type, "object", tool.name);
 });
 

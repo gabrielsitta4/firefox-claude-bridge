@@ -8,6 +8,7 @@ import { createImageStore } from "./images.js";
 import { createLogStore, installLogListeners } from "./logs.js";
 import { connectNative } from "./native.js";
 import { createPresence } from "./presence.js";
+import { createRecorder } from "./recorder.js";
 import { createSessions } from "./sessions.js";
 import { browserTools } from "./tools/browser.js";
 import { logTools } from "./tools/logs.js";
@@ -29,6 +30,7 @@ const control = createControl({ sessions, onChange: (sessionId) => presence.refr
 const store = createLogStore();
 const dialogs = createDialogLog();
 const images = createImageStore();
+const recorder = createRecorder({ capture });
 installLogListeners(api, store);
 presence.install();
 
@@ -60,12 +62,12 @@ api.runtime.onMessage.addListener((msg, sender) => {
 const tools = {
   ...tabTools({ api, sessions }),
   ...pageTools({ api, content }),
-  ...computerTool({ api, content, capture, images }),
+  ...computerTool({ api, content, capture, images, recorder }),
   ...logTools({ store }),
   ...scriptTools({ api }),
   ...browserTools({ api }),
 };
 
 let native = null;
-const dispatch = createDispatcher({ tools, sessions, activity, control, dialogs, send: (msg) => native.send(msg) });
+const dispatch = createDispatcher({ tools, sessions, activity, control, dialogs, recorder, send: (msg) => native.send(msg) });
 native = connectNative({ api, name: "firefox_claude_bridge", onMessage: dispatch });

@@ -1,4 +1,6 @@
+import { renderGif } from "../gif.js";
 import { assertSameHost, guardFor } from "../guard.js";
+import { MAX_FRAMES } from "../recorder.js";
 import { watchNavigation } from "../navigation.js";
 import { parseRef } from "../tree.js";
 
@@ -26,8 +28,22 @@ const clampInt = (value, min, max, fallback) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const image = (shot) => ({ type: "image", data: shot.base64, mimeType: shot.mimeType });
+const DOWNLOAD_POLLS = 100;
 
-export function computerTool({ api, content, capture, images, watch = watchNavigation }) {
+function base64Of(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+function recordingNotes(state) {
+  const notes = [];
+  if (state.missed) notes.push(`${state.missed} frame(s) could not be captured: ${state.lastError}`);
+  if (state.dropped) notes.push(`${state.dropped} action(s) after the ${MAX_FRAMES}-frame limit were not recorded`);
+  return notes.length ? ` (${notes.join("; ")})` : "";
+}
+
+export function computerTool({ api, content, capture, images, recorder, render = renderGif, watch = watchNavigation }) {
   async function act(tab, frameId, op, opArgs, action) {
     let frame = frameId;
     let args = { ...opArgs, guard: await guardFor(api, tab, frameId, action) };
@@ -171,5 +187,60 @@ export function computerTool({ api, content, capture, images, watch = watchNavig
     return result.text;
   }
 
-  return { computer: { tabScoped: true, run }, upload_image: { tabScoped: true, run: uploadImage } };
+  async function download(bytes, filename) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: "image/gif" }));
+    try {
+      const id = await api.downloads.download({ url, filename, saveAs: false, conflictAction: "uniquify" });
+      for (let poll = 0; poll < DOWNLOAD_POLLS; poll++) {
+        const [item] = await api.downloads.search({ id });
+        if (item?.state === "complete") return item.filename;
+        if (item?.state === "interrupted") throw new Error(`gif_creator: the download failed (${item.error})`);
+        await sleep(100);
+      }
+      throw new Error("gif_creator: the download did not finish within 10 seconds");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function exportGif(tab, args, sessionId) {
+    const state = recorder.stateOf(sessionId);
+    if (!state.frames.length) throw new Error("gif_creator: no frames recorded yet; start_recording, use the browser, then export");
+    if (args.coordinate == null && args.download !== true) throw new Error("gif_creator: export needs download: true, or a coordinate to drop the GIF on");
+    const bytes = await render(state.frames, args.options ?? {});
+    const filename = args.filename || `recording-${Date.now()}.gif`;
+    const size = `${state.frames.length} frame(s), ${Math.round(bytes.length / 1024)} KB`;
+    if (args.coordinate != null) {
+      const target = pointerTarget(tab, { coordinate: args.coordinate }, "gif_creator");
+      const files = [{ name: filename, mimeType: "image/gif", base64: base64Of(bytes) }];
+      const result = await act(tab, target.frameId, "input.dropFiles", { ...target.args, files }, "gif_creator");
+      return `${result.text} (${size})`;
+    }
+    return `Saved ${filename} (${size}) to ${await download(bytes, filename)}`;
+  }
+
+  async function gifCreator({ tab, args, sessionId }) {
+    switch (args.action) {
+      case "start_recording": {
+        const kept = recorder.start(sessionId);
+        return `Recording started${kept ? `, keeping ${kept} earlier frame(s)` : ""}. Take a screenshot now so the GIF starts from the current page.`;
+      }
+      case "stop_recording": {
+        const state = recorder.stop(sessionId);
+        return `Recording stopped with ${state.frames.length} frame(s)${recordingNotes(state)}.`;
+      }
+      case "clear":
+        return `Discarded ${recorder.clear(sessionId)} frame(s)`;
+      case "export":
+        return exportGif(tab, args, sessionId);
+      default:
+        throw new Error('gif_creator: action must be "start_recording", "stop_recording", "export" or "clear"');
+    }
+  }
+
+  return {
+    computer: { tabScoped: true, run },
+    upload_image: { tabScoped: true, run: uploadImage },
+    gif_creator: { tabScoped: true, run: gifCreator },
+  };
 }

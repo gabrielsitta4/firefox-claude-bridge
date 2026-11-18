@@ -167,3 +167,12 @@ test("dialog reports are added only to calls that own the tab", async () => {
   await denied.dispatch(call("look", { tabId: 5 }));
   assert.deepEqual(denied.sent[0].content.map((b) => b.text), ["Tab 5 is not in this session's window. Valid tab IDs: 1"]);
 });
+
+test("tab tools report each finished call to the recorder", async () => {
+  const recorded = [];
+  const tools = { act: { tabScoped: true, run: async () => "done" } };
+  const sessions = { ownedTab: async (_s, id) => ({ id }), activate: async () => {}, tabChanges: async () => "" };
+  const dispatch = createDispatcher({ tools, sessions, activity: { start() {}, end() {} }, control: { run: (_id, fn) => fn(new AbortController().signal) }, dialogs: { take: () => [] }, recorder: { record: async (entry) => recorded.push(entry) }, send: () => {} });
+  await dispatch({ type: "call", id: 1, sessionId: "s", tool: "act", args: { tabId: 4, x: 1 } });
+  assert.deepEqual(recorded.map((r) => [r.sessionId, r.tab.id, r.tool, r.args.x]), [["s", 4, "act", 1]]);
+});

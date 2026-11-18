@@ -1,6 +1,6 @@
 import { STOPPED_MESSAGE } from "./control.js";
 
-export function createDispatcher({ tools, sessions, activity, control, dialogs, send }) {
+export function createDispatcher({ tools, sessions, activity, control, dialogs, send, recorder = null }) {
   const tabQueues = new Map();
 
   function enqueue(tabId, fn) {
@@ -26,6 +26,7 @@ export function createDispatcher({ tools, sessions, activity, control, dialogs, 
         activity.start(tab.id);
         try {
           const content = toContent(await def.run({ sessionId, args: { ...args, tabId }, tab, signal }));
+          await recorder?.record({ sessionId, tab, tool, args });
           // Stop already rejected this call, so its dialog reports wait for the next one.
           if (signal.aborted) return content;
           return [...content, ...dialogs.take(tab.id, sessionId).map((text) => ({ type: "text", text }))];

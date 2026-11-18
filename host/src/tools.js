@@ -182,6 +182,33 @@ export const TOOLS = [
     },
   },
   {
+    name: "gif_creator",
+    description: "Record this session's browser actions and export them as an animated GIF. start_recording begins capturing a frame after each action (clicks, typing, scrolling, navigation, form input, uploads); take a screenshot right after starting and right before stopping so the first and last frames show the page. stop_recording keeps the frames, clear discards them. export renders the GIF with optional overlays (click circles, drag arrows, action labels, progress bar, watermark) and either downloads it (download: true) or drops it on the page at coordinate, like upload_image. At most 200 frames are kept.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["start_recording", "stop_recording", "export", "clear"] },
+        tabId: { ...tabId, description: "A tab in this session's window; the recording belongs to the session, not the tab." },
+        download: { type: "boolean", description: "export: save the GIF through Firefox's downloads." },
+        coordinate: point("export: [x, y] in screenshot pixels of a drop target that should receive the GIF."),
+        filename: { type: "string", description: 'export: file name. Default "recording-<timestamp>.gif".' },
+        options: {
+          type: "object",
+          description: "export: overlays to draw, all on by default, and quality from 1 (best, slowest) to 30 (default 10).",
+          properties: {
+            showClickIndicators: { type: "boolean" },
+            showDragPaths: { type: "boolean" },
+            showActionLabels: { type: "boolean" },
+            showProgressBar: { type: "boolean" },
+            showWatermark: { type: "boolean" },
+            quality: { type: "number", minimum: 1, maximum: 30 },
+          },
+        },
+      },
+      required: ["action", "tabId"],
+    },
+  },
+  {
     name: "list_connected_browsers",
     description: "List the Firefox browsers (one per profile) running the add-on on this computer, with the browserId to pass to select_browser. The one this session uses has current: true.",
     inputSchema: { type: "object", properties: {} },

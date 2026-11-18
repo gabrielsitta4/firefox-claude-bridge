@@ -148,3 +148,47 @@ test("zoom images default to a .png name, and image IDs belong to their session"
   await assert.rejects(upload({ imageId: "img_999", ref: "ref_1" }), /Unknown imageId "img_999"/);
   await assert.rejects(upload({ imageId, ref: "ref_1", coordinate: [1, 1] }), /either ref or coordinate/);
 });
+
+function gifSetup({ frames = 2 } = {}) {
+  const downloads = [];
+  const recorder = {
+    started: 0, stopped: 0,
+    start() { this.started++; return 0; },
+    stop() { this.stopped++; return { frames: Array(frames).fill({}), missed: 1, dropped: 0, lastError: "tab hidden" }; },
+    clear: () => frames,
+    stateOf: () => ({ frames: Array(frames).fill({}) }),
+  };
+  const api = {
+    tabs: { get: async () => ({ id: 1, url: "https://a.test/" }) },
+    downloads: {
+      download: async (props) => { downloads.push(props); return 7; },
+      search: async () => [{ state: "complete", filename: "/home/u/Downloads/demo.gif" }],
+    },
+  };
+  globalThis.URL.createObjectURL ??= () => "blob:x";
+  globalThis.URL.revokeObjectURL ??= () => {};
+  const calls = [];
+  const content = { call: async (tabId, frameId, op, args) => { calls.push([op, args]); return { text: "Dropped demo.gif on <div>" }; } };
+  const capture = { toCss: (tabId, [x, y]) => ({ x, y }) };
+  const { gif_creator } = computerTool({ api, content, capture, images: createImageStore(), recorder, render: async () => new Uint8Array(2048) });
+  const tab = { id: 1, url: "https://a.test/", windowId: 3 };
+  return { run: (args) => gif_creator.run({ tab, args, sessionId: "s1" }), downloads, calls, recorder };
+}
+
+test("gif_creator starts, stops with notes, clears and exports to downloads or a drop target", async () => {
+  const { run, downloads, calls } = gifSetup();
+  assert.match(await run({ action: "start_recording" }), /^Recording started\. Take a screenshot now/);
+  assert.equal(await run({ action: "stop_recording" }), "Recording stopped with 2 frame(s) (1 frame(s) could not be captured: tab hidden).");
+  assert.equal(await run({ action: "export", download: true, filename: "demo.gif" }), "Saved demo.gif (2 frame(s), 2 KB) to /home/u/Downloads/demo.gif");
+  assert.deepEqual([downloads[0].filename, downloads[0].saveAs], ["demo.gif", false]);
+  assert.equal(await run({ action: "export", coordinate: [5, 6], filename: "demo.gif" }), "Dropped demo.gif on <div> (2 frame(s), 2 KB)");
+  assert.deepEqual([calls[0][0], calls[0][1].x, calls[0][1].files[0].mimeType], ["input.dropFiles", 5, "image/gif"]);
+  await assert.rejects(run({ action: "export" }), /needs download: true, or a coordinate/);
+  assert.equal(await run({ action: "clear" }), "Discarded 2 frame(s)");
+  await assert.rejects(run({ action: "pause" }), /action must be/);
+});
+
+test("gif_creator export without frames says how to record", async () => {
+  const { run } = gifSetup({ frames: 0 });
+  await assert.rejects(run({ action: "export", download: true }), /no frames recorded yet/);
+});
