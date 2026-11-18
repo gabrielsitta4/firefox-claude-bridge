@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { encode, onMessages } from "../../host/src/framing.js";
-import { BridgeClient, NOT_CONNECTED_MESSAGE, callTool } from "../../host/src/mcp-server.js";
+import { BridgeClient, NOT_CONNECTED_MESSAGE, callTool, createBrowserPicker } from "../../host/src/mcp-server.js";
 import { startNativeHost } from "../../host/src/native-host.js";
 import { TOOLS } from "../../host/src/tools.js";
 import { tempAddress } from "./helpers/address.js";
@@ -19,9 +19,9 @@ function fakeBridge(handler) {
   return { calls, call: async (tool, args, timeoutMs) => { calls.push({ tool, args, timeoutMs }); return handler(tool, args); } };
 }
 
-test("the 16 tools have unique names and object input schemas", () => {
-  assert.equal(TOOLS.length, 16);
-  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 16);
+test("the 19 tools have unique names and object input schemas", () => {
+  assert.equal(TOOLS.length, 19);
+  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 19);
   for (const tool of TOOLS) assert.equal(tool.inputSchema.type, "object", tool.name);
 });
 
@@ -218,4 +218,46 @@ test("on Windows a pipe server that never answers hello is refused once the hand
   await assert.rejects(client.call("tabs_create_mcp", {}, 3000), { message: UNVERIFIED });
   assert.ok(Date.now() - started < 1000);
   assert.deepEqual(host.received.map((m) => m.type), ["hello"]);
+});
+
+function fakeBrowsers(live) {
+  const opened = [];
+  const picker = createBrowserPicker({
+    addresses: () => ["/run/a.sock", "/run/b.sock", "/run/c.sock"],
+    probe: async (address) => address in live,
+    open: (address) => {
+      opened.push(address);
+      return { call: async () => (live[address] instanceof Error ? Promise.reject(live[address]) : ok(JSON.stringify(live[address]))), close() {} };
+    },
+  });
+  return { picker, opened };
+}
+
+test("the picker lists each live browser, reports one that does not answer, and defaults to the first live address", async () => {
+  const { picker } = fakeBrowsers({ "/run/b.sock": { browserId: "B", name: "Firefox", version: "158.0" }, "/run/c.sock": new Error("timed out") });
+  assert.deepEqual(await picker.list(), [{ browserId: "B", name: "Firefox", version: "158.0", address: "/run/b.sock" }, { address: "/run/c.sock", error: "timed out" }]);
+  assert.equal(await picker.address(), "/run/b.sock");
+  picker.select("Z");
+  await assert.rejects(picker.address(), /the selected browser Z is not connected/);
+});
+
+test("select_browser moves the session to that browser and switch_browser cycles through the connected ones", async () => {
+  const { picker } = fakeBrowsers({ "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" }, "/run/b.sock": { browserId: "B", name: "Firefox", version: "158.0" } });
+  let current = "/run/a.sock";
+  let closed = 0;
+  const bridge = { browsers: picker, currentAddress: async () => current, close() { closed++; } };
+  const listed = JSON.parse((await callTool(bridge, "list_connected_browsers", {})).content[0].text);
+  assert.deepEqual(listed.map((b) => [b.browserId, b.current]), [["A", true], ["B", false]]);
+  assert.match((await callTool(bridge, "switch_browser", {})).content[0].text, /now uses Firefox 158\.0 \(B\)/);
+  assert.equal(await picker.address(), "/run/b.sock");
+  current = "/run/b.sock";
+  assert.match((await callTool(bridge, "switch_browser", {})).content[0].text, /now uses Firefox 158\.0 \(A\)/);
+  assert.equal(closed, 2);
+  await assert.rejects(callTool(bridge, "select_browser", { browserId: "nope" }), /no connected browser has ID nope/);
+});
+
+test("with one browser switch_browser only reports it", async () => {
+  const { picker } = fakeBrowsers({ "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" } });
+  const bridge = { browsers: picker, currentAddress: async () => "/run/a.sock", close() { throw new Error("must not close"); } };
+  assert.equal((await callTool(bridge, "switch_browser", {})).content[0].text, "Only one browser is connected: Firefox 158.0 (A).");
 });

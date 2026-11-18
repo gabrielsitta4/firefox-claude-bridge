@@ -7,7 +7,7 @@ import net from "node:net";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { Decoder, FIREFOX_SPLIT_THRESHOLD, encode } from "../../host/src/framing.js";
-import { startNativeHost } from "../../host/src/native-host.js";
+import { startNativeHost, startOnFreeAddress } from "../../host/src/native-host.js";
 import { tempAddress } from "./helpers/address.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -206,4 +206,15 @@ test("with the Windows transport the host skips directory checks and reports a b
   const first = await startNativeHost({ input: new PassThrough(), output: new PassThrough(), address, platform: "win32" });
   t.after(() => first.close());
   await assert.rejects(startNativeHost({ input: new PassThrough(), output: new PassThrough(), address, platform: "win32" }), { message: `Another native host is already serving ${address}` });
+});
+
+test("a second browser's host serves the next free address", { skip: process.platform === "win32" && "Unix sockets" }, async (t) => {
+  const first = tempAddress("sock");
+  const second = first.replace(/\.sock$/, "-2.sock");
+  const a = await startOnFreeAddress({ input: new PassThrough(), output: new PassThrough(), addresses: [first, second] });
+  t.after(() => a.close());
+  const b = await startOnFreeAddress({ input: new PassThrough(), output: new PassThrough(), addresses: [first, second] });
+  t.after(() => b.close());
+  assert.equal(await connectError(second), null);
+  await assert.rejects(startOnFreeAddress({ input: new PassThrough(), output: new PassThrough(), addresses: [first, second] }), /Every bridge address is in use: 2 browsers/);
 });

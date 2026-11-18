@@ -181,6 +181,21 @@ export const TOOLS = [
       required: ["actions"],
     },
   },
+  {
+    name: "list_connected_browsers",
+    description: "List the Firefox browsers (one per profile) running the add-on on this computer, with the browserId to pass to select_browser. The one this session uses has current: true.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "select_browser",
+    description: "Use the Firefox browser with this browserId for this session's browser tools. Its windows and tabs are separate, so call tabs_context_mcp again afterwards.",
+    inputSchema: { type: "object", properties: { browserId: { type: "string", description: "browserId from list_connected_browsers." } }, required: ["browserId"] },
+  },
+  {
+    name: "switch_browser",
+    description: "Move this session to the next connected Firefox browser when more than one runs the add-on, then call tabs_context_mcp. With a single browser it only reports which one is connected.",
+    inputSchema: { type: "object", properties: {} },
+  },
 ];
 
 export const TOOL_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));

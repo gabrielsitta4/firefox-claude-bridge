@@ -3,7 +3,7 @@ import fsp from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { bridgeProof, encode, onMessages, splitForFirefox } from "./framing.js";
-import { bridgeAddress, bridgeKey, ensureSocketDir, isMain } from "./paths.js";
+import { bridgeAddresses, bridgeKey, ensureSocketDir, isMain } from "./paths.js";
 
 export async function startNativeHost({ input, output, address, key = null, platform = process.platform }) {
   const unix = platform !== "win32";
@@ -66,6 +66,17 @@ export async function startNativeHost({ input, output, address, key = null, plat
   return { close };
 }
 
+export async function startOnFreeAddress({ addresses, ...options }) {
+  for (const address of addresses) {
+    try {
+      return await startNativeHost({ ...options, address });
+    } catch (err) {
+      if (!err.message.startsWith("Another native host is already serving")) throw err;
+    }
+  }
+  throw new Error(`Every bridge address is in use: ${addresses.length} browsers are already connected`);
+}
+
 async function claimSocketPath(socketPath) {
   if (!fs.existsSync(socketPath)) return;
   const live = await new Promise((resolve) => {
@@ -79,7 +90,7 @@ async function claimSocketPath(socketPath) {
 
 if (isMain(import.meta.url)) {
   try {
-    const host = await startNativeHost({ input: process.stdin, output: process.stdout, address: bridgeAddress(), key: bridgeKey() });
+    const host = await startOnFreeAddress({ input: process.stdin, output: process.stdout, addresses: bridgeAddresses(), key: bridgeKey() });
     process.stdin.on("end", () => process.exit(0));
     process.on("SIGTERM", () => { host.close(); process.exit(0); });
   } catch (err) {

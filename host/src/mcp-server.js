@@ -7,7 +7,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { coerceArgs } from "./coerce.js";
 import { bridgeProof, encode, onMessages } from "./framing.js";
-import { PACKAGE_VERSION, bridgeAddress, bridgeKey, isMain, verifySocketDir } from "./paths.js";
+import { PACKAGE_VERSION, bridgeAddresses, bridgeKey, isMain, verifySocketDir } from "./paths.js";
 import { TOOLS, TOOL_BY_NAME } from "./tools.js";
 
 export const CALL_TIMEOUT_MS = 30_000;
@@ -15,6 +15,7 @@ export const SCRIPT_TIMEOUT_MS = 120_000;
 export const BATCH_TIMEOUT_MS = 90_000;
 export const HANDSHAKE_TIMEOUT_MS = 5_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const PROBE_TIMEOUT_MS = 5_000;
 export const NOT_CONNECTED_MESSAGE = "Firefox extension not connected — is Firefox running with the Firefox Claude Bridge add-on installed, and has `npm run install-host` been run?";
 const UNVERIFIED_HOST_MESSAGE = "The process serving the bridge pipe could not prove that it holds the key in pipe-key, so another program may be using the pipe name.";
 
@@ -35,16 +36,22 @@ export class BridgeClient {
   #platform;
   #handshakeTimeoutMs;
   #socket = null;
+  #connectedAddress = null;
   #connecting = null;
   #pending = new Map();
   #nextId = 1;
 
-  constructor({ address, key = null, sessionId, platform = process.platform, handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS }) {
+  constructor({ address, key = null, sessionId, platform = process.platform, handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS, browsers = null }) {
     this.#address = typeof address === "function" ? address : () => address;
     this.#key = typeof key === "function" ? key : () => key;
     this.#platform = platform;
     this.#handshakeTimeoutMs = handshakeTimeoutMs;
     this.sessionId = sessionId;
+    this.browsers = browsers;
+  }
+
+  async currentAddress() {
+    return this.#socket ? this.#connectedAddress : this.#address();
   }
 
   async call(tool, args, timeoutMs) {
@@ -65,6 +72,7 @@ export class BridgeClient {
 
   close() {
     this.#socket?.destroy();
+    this.#socket = null;
   }
 
   #connect() {
@@ -77,7 +85,7 @@ export class BridgeClient {
     let address;
     let key;
     try {
-      address = this.#address();
+      address = await this.#address();
       key = this.#key();
     } catch (err) {
       throw new Error(`${NOT_CONNECTED_MESSAGE} (${err.message})`);
@@ -123,6 +131,7 @@ export class BridgeClient {
       }
     }
     this.#socket = socket;
+    this.#connectedAddress = address;
     return socket;
   }
 }
@@ -141,6 +150,7 @@ export async function callTool(bridge, name, rawArgs = {}, limitMs = Infinity) {
   if (missing.length) throw new Error(`${name}: missing required argument(s): ${missing.join(", ")}`);
   const timeoutMs = Math.min(callTimeout(name, args), limitMs);
   if (name === "browser_batch") return runBatch(bridge, args.actions);
+  if (BROWSER_TOOLS[name]) return BROWSER_TOOLS[name](bridge, args);
   if (name === "file_upload") return bridge.call(name, await withFileContents(args), timeoutMs);
   return bridge.call(name, args, timeoutMs);
 }
@@ -165,6 +175,76 @@ async function runBatch(bridge, actions) {
   }
   return { content };
 }
+
+export function isServed(address) {
+  return new Promise((resolve) => {
+    const probe = net.connect(address);
+    probe.once("connect", () => { probe.destroy(); resolve(true); });
+    probe.once("error", () => resolve(false));
+  });
+}
+
+export function createBrowserPicker({ addresses = () => bridgeAddresses(), key = () => bridgeKey(), probe = isServed, open = (address) => new BridgeClient({ address, key, sessionId: randomUUID() }) } = {}) {
+  let selected = null;
+
+  async function list() {
+    const found = [];
+    for (const address of addresses()) {
+      if (!(await probe(address))) continue;
+      const client = open(address);
+      try {
+        const result = await client.call("browser_info", {}, PROBE_TIMEOUT_MS);
+        found.push(result.isError ? { address, error: result.content[0]?.text } : { ...JSON.parse(result.content[0].text), address });
+      } catch (err) {
+        found.push({ address, error: err.message });
+      } finally {
+        client.close();
+      }
+    }
+    return found;
+  }
+
+  async function address() {
+    if (selected) {
+      const match = (await list()).find((b) => b.browserId === selected);
+      if (!match) throw new Error(`the selected browser ${selected} is not connected; call list_connected_browsers`);
+      return match.address;
+    }
+    for (const candidate of addresses()) if (await probe(candidate)) return candidate;
+    return addresses()[0];
+  }
+
+  return { list, address, select: (browserId) => { selected = browserId; } };
+}
+
+const text = (value) => ({ content: [{ type: "text", text: value }] });
+const describeBrowser = (b) => `${b.name} ${b.version} (${b.browserId})`;
+
+async function listBrowsers(bridge) {
+  const browsers = await bridge.browsers.list();
+  if (!browsers.length) return text("No Firefox with the add-on is connected.");
+  const current = await bridge.currentAddress();
+  return text(JSON.stringify(browsers.map(({ address, ...b }) => ({ ...b, current: address === current }))));
+}
+
+async function selectBrowser(bridge, { browserId }) {
+  const match = (await bridge.browsers.list()).find((b) => b.browserId === browserId);
+  if (!match) throw new Error(`select_browser: no connected browser has ID ${browserId}; call list_connected_browsers`);
+  bridge.browsers.select(browserId);
+  bridge.close();
+  return text(`This session now uses ${describeBrowser(match)}. Its tabs are separate: call tabs_context_mcp to see them.`);
+}
+
+async function switchBrowser(bridge) {
+  const browsers = (await bridge.browsers.list()).filter((b) => b.browserId);
+  if (!browsers.length) return text("No Firefox with the add-on is connected.");
+  if (browsers.length === 1) return text(`Only one browser is connected: ${describeBrowser(browsers[0])}.`);
+  const current = await bridge.currentAddress();
+  const next = browsers[(browsers.findIndex((b) => b.address === current) + 1) % browsers.length];
+  return selectBrowser(bridge, { browserId: next.browserId });
+}
+
+const BROWSER_TOOLS = { list_connected_browsers: listBrowsers, select_browser: selectBrowser, switch_browser: switchBrowser };
 
 async function withFileContents({ paths, ...rest }) {
   if (!Array.isArray(paths) || paths.length === 0) throw new Error("file_upload: paths must be a non-empty array");
@@ -199,7 +279,8 @@ export function createMcpServer({ bridge }) {
 }
 
 export async function runMcpServer() {
-  const bridge = new BridgeClient({ address: () => bridgeAddress(), key: () => bridgeKey(), sessionId: randomUUID() });
+  const browsers = createBrowserPicker();
+  const bridge = new BridgeClient({ address: () => browsers.address(), key: () => bridgeKey(), sessionId: randomUUID(), browsers });
   await createMcpServer({ bridge }).connect(new StdioServerTransport());
   process.stdin.on("end", () => process.exit(0));
 }

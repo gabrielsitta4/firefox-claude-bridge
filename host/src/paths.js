@@ -53,6 +53,14 @@ export function bridgeAddress({ platform = process.platform, appDir = appDirFor(
   return platform === "win32" ? readAppFile(appDir, PIPE_NAME_FILE, PIPE_NAME, "bridge pipe name") : socketPathFor(platform);
 }
 
+export const MAX_BROWSERS = 9;
+
+export function bridgeAddresses(options = {}) {
+  const primary = bridgeAddress(options);
+  if ((options.platform ?? process.platform) === "win32") return [primary];
+  return Array.from({ length: MAX_BROWSERS }, (_, i) => (i === 0 ? primary : primary.replace(/\.sock$/, `-${i + 1}.sock`)));
+}
+
 export function bridgeKey({ platform = process.platform, appDir = appDirFor(os.homedir(), platform) } = {}) {
   return platform === "win32" ? readAppFile(appDir, PIPE_KEY_FILE, PIPE_KEY, "bridge key") : null;
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PACKAGE_VERSION, REGISTRY_KEY, appDirFor, bridgeAddress, bridgeKey, nativeManifestPath, packageDirFor, socketPathFor, verifySocketDir } from "../../host/src/paths.js";
+import { MAX_BROWSERS, PACKAGE_VERSION, REGISTRY_KEY, appDirFor, bridgeAddress, bridgeAddresses, bridgeKey, nativeManifestPath, packageDirFor, socketPathFor, verifySocketDir } from "../../host/src/paths.js";
 
 const tempRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), "cfb-paths-"));
 
@@ -95,4 +95,12 @@ test("on Windows the bridge key is the one in the app directory, and a missing o
   assert.throws(() => bridgeKey({ platform: "win32", appDir }), /No valid bridge key/);
   fs.writeFileSync(path.join(appDir, "pipe-key"), `${key.slice(2)}\n`);
   assert.throws(() => bridgeKey({ platform: "win32", appDir }), /No valid bridge key/);
+});
+
+test("each further browser gets the next numbered socket, and Windows keeps its single pipe", () => {
+  const all = bridgeAddresses({ platform: "linux" });
+  assert.equal(all.length, MAX_BROWSERS);
+  assert.equal(all[0], bridgeAddress({ platform: "linux" }));
+  assert.equal(all[1], all[0].replace(/bridge\.sock$/, "bridge-2.sock"));
+  assert.equal(all.at(-1), all[0].replace(/bridge\.sock$/, `bridge-${MAX_BROWSERS}.sock`));
 });

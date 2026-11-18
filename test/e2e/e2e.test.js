@@ -356,6 +356,20 @@ describe("javascript_tool", () => {
   });
 });
 
+describe("browser selection", () => {
+  test("lists the connected Firefox, selects it by ID and reports when there is nothing to switch to", async () => {
+    const [browser] = JSON.parse(textOf(await h.call("list_connected_browsers")));
+    assert.equal(browser.name, "Firefox");
+    assert.equal(browser.current, true);
+    assert.match(browser.browserId, /^[0-9a-f-]{36}$/);
+    assert.match(textOf(await h.call("switch_browser")), /^Only one browser is connected: Firefox /);
+    assert.match(textOf(await h.call("select_browser", { browserId: browser.browserId })), /now uses Firefox .*call tabs_context_mcp/);
+    assert.match(textOf(await h.call("tabs_context_mcp", { createIfEmpty: true })), /availableTabs/);
+    const missing = await h.call("select_browser", { browserId: "nope" });
+    assert.equal(missing.isError, true);
+  });
+});
+
 describe("file_upload and browser_batch", () => {
   test("file_upload puts local files into a file input", async () => {
     const tabId = await openTab("/upload.html");

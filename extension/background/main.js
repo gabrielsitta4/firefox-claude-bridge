@@ -9,6 +9,7 @@ import { createLogStore, installLogListeners } from "./logs.js";
 import { connectNative } from "./native.js";
 import { createPresence } from "./presence.js";
 import { createSessions } from "./sessions.js";
+import { browserTools } from "./tools/browser.js";
 import { logTools } from "./tools/logs.js";
 import { pageTools } from "./tools/page.js";
 import { computerTool } from "./tools/computer.js";
@@ -62,6 +63,7 @@ const tools = {
   ...computerTool({ api, content, capture, images }),
   ...logTools({ store }),
   ...scriptTools({ api }),
+  ...browserTools({ api }),
 };
 
 let native = null;
