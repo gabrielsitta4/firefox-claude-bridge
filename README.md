@@ -1,112 +1,47 @@
-# Claude Code Bridge for Firefox
+# firefox-claude-bridge
 
-Let Claude Code drive your everyday Firefox: open tabs, click, type, read pages, fill forms, take screenshots, and read console and network logs.
+Firefox add-on and local MCP bridge that let Claude Code drive Firefox: tabs, clicks, typing, page reading, forms, screenshots, JavaScript in the page, file and image uploads, console and network logs, and GIF recordings of what it did.
 
-It works in your real profile, with your logins. Read [Safety](#safety) before you use it on sites that matter.
+Fork of [Claude Code Bridge for Firefox](https://github.com/llyfn/claude-in-firefox) 0.4.0 by llyfn (MIT). It adds `javascript_tool`, `upload_image`, `gif_creator` and browser selection, and uses the tool names of the Claude in Chrome extension so prompts written for it work here. It is signed as an unlisted add-on for personal use and is not on addons.mozilla.org.
 
-## Quick start
+## Install
 
-You need Firefox 140 or newer and Node 20 or newer, on macOS, Linux or Windows. On Linux, the Snap and Flatpak builds of Firefox are not supported. [Zen](https://zen-browser.app/) works too; see [Zen](#zen).
+Needs Firefox 140 or newer and Node 22 or newer.
 
-1. **Add-on.** Install [Claude Code Bridge for Firefox](https://addons.mozilla.org/firefox/addon/claude-code-bridge-for-firefox/) from addons.mozilla.org.
-2. **Bridge.** Run:
-   ```bash
-   npx @llyfn/claude-in-firefox install
-   ```
-   This registers the bridge with Firefox and adds a `firefox` MCP server to Claude Code. Add `--no-claude` to skip the Claude Code step. Run it from your home folder, not inside a project: npx puts that project's `node_modules/.bin` first on PATH, where a package could stand in for `node`.
-3. **Use it.** Start a new Claude Code session and ask it to use Firefox.
-
-## How it works
-
-```
-Claude Code ──▶ claude-firefox mcp ──socket or pipe──▶ native host ──native messaging──▶ add-on
+```bash
+npm install
+npm run install-host      # registers the native host and adds the open-claude-in-firefox MCP server to Claude Code
 ```
 
-- Each Claude Code session gets its own Firefox window, opened behind yours. It can only touch tabs in that window, plus popups opened from them. Zen works differently; see [Zen](#zen).
-- The window title, and the tab group when tab groups are on, name the session, for example `Claude · d42a`, and add `working` while Claude is acting or `stopped` after you press Stop.
-- A violet glow and a cursor show which tab Claude is working in.
-- On Windows the two halves of the bridge talk over a named pipe. Before using the pipe, the MCP server checks that the process at the other end holds a key that only your user account can read.
+The add-on must be signed before Firefox will keep it installed. Bump `version` in `extension/manifest.json` and `package.json`, then:
+
+```bash
+set -a; . ~/.config/amo/credentials; set +a
+npx web-ext sign --channel=unlisted --source-dir extension --artifacts-dir web-ext-artifacts
+```
+
+Install the `.xpi` from `web-ext-artifacts/` through `about:addons`, gear menu, "Install Add-on From File". Run `npm run install-host` again after changing anything under `host/src`.
 
 ## Tools
 
-| Tool | What it does |
-|---|---|
-| `tabs_context`, `tabs_create`, `tabs_close` | List, open and close the session's tabs |
-| `navigate` | Load a URL, or go back or forward, waiting up to 15 s for the page to load |
-| `computer` | Click, type, press keys, scroll, hover, drag, take screenshots, zoom, wait |
-| `read_page`, `find` | Accessibility-tree outline with `ref_N` ids, and keyword search over it |
-| `form_input`, `file_upload` | Set form fields by ref, and attach local files to file inputs |
-| `get_page_text` | Readable text of the page's main content |
-| `read_console_messages`, `read_network_requests` | Console output and HTTP requests since the page's origin loaded |
-| `resize_window` | Resize the session window |
-| `browser_batch` | Run several of these tools in one call |
+`tabs_context_mcp`, `tabs_create_mcp`, `tabs_close_mcp`, `navigate`, `computer`, `read_page`, `find`, `form_input`, `get_page_text`, `javascript_tool`, `read_console_messages`, `read_network_requests`, `resize_window`, `file_upload`, `upload_image`, `gif_creator`, `browser_batch`, `list_connected_browsers`, `select_browser`, `switch_browser`.
+
+Each Claude Code session gets its own Firefox window and can only touch tabs in it. A second Firefox profile with the add-on serves its own socket, and `select_browser` moves a session to it.
+
+Not possible in Firefox: OS-level input (CSS `:hover`, native `<select>` popups and file pickers, sites that only accept trusted events) and the Chrome extension's shortcuts, which depend on its side panel.
 
 ## Safety
 
-- **It acts as you.** Claude uses your logged-in sessions. The add-on blocks no sites and asks no per-site permission; Claude Code's own permission settings are the only gate.
-- **Prompt injection is a real risk.** A page can contain text written to steer Claude. Be careful on sensitive sites, especially if you run Claude Code without permission prompts.
-- **Stop button.** Pages in a session window show a "Claude is using this window · Stop" bar. Stop blocks the session's browser calls until you press Resume and tells Claude to ask you how to continue. A call already running returns at once, though what it started in the page can still finish. Only a real click works; Claude's synthetic input can't press it.
-  - Some pages can't show the bar: `about:` pages (including a new window's blank tab), other add-ons' pages, PDFs and restricted sites. On those, press Stop in another tab of the window, or interrupt Claude Code.
-  - Closing the window doesn't stop Claude, and it clears a Stop: Claude can open a new window with `tabs_context`.
-- **Dialogs are answered automatically** in session tabs, and Claude sees each answer: `alert()` is dismissed, `confirm()` gets OK, `prompt()` gets its default text, and "Leave page?" prompts are skipped. While a session is stopped, dialogs appear normally.
-- **What's redacted.** Password, one-time-code and payment-card fields show as hidden in `read_page` and `form_input`. Nothing else is redacted: screenshots and console and network logs can show sensitive data.
-- **Where data goes.** What Claude reads from session tabs goes through the bridge to Claude Code, which sends it to Claude as part of your conversation. The add-on itself makes no network requests. It keeps the console and network logs of every tab in memory, but Claude can read them only from tabs in its window, including a tab you move into it.
-- **Domain guard.** Input stops if the tab moves to another domain in the middle of an action.
-- **Firefox's own limits still apply.** No add-on can touch `about:` pages, other add-ons' pages, or the domains in the `extensions.webextensions.restrictedDomains` pref, such as addons.mozilla.org. To allow those domains, clear that pref and set `privacy.resistFingerprinting.block_mozAddonManager` to `true` in `about:config`. The installer never changes Firefox prefs.
+The add-on works in your real profile, with your logins. `javascript_tool` runs any code in the page, including requests with your cookies. The bridge only accepts connections from your user account (a private Unix socket; on Windows a named pipe checked with a key).
 
-## Limitations
+## Tests
 
-- **Synthetic input.** Firefox gives add-ons no OS-level input, so clicks and keys are simulated inside the page (`isTrusted: false`). Because of that:
-  - CSS `:hover` doesn't apply.
-  - Native `<select>` menus and file pickers can't be used; use `form_input` and `file_upload` instead.
-  - Clipboard paste doesn't work.
-  - Some pages ignore simulated events.
-- **One Firefox profile at a time** can run the add-on.
-- **Reload open tabs after you disable, reload or update the add-on.** Otherwise console capture and dialog handling can break in tabs that were already open.
-- **Very early dialogs.** A dialog raised by a page's first scripts can show normally and stall the call until it times out.
-- **Focus.** Opening a session window brings Firefox to the front if another app is active.
-- **Windows** is tested in CI with Firefox Developer Edition only.
-
-## Zen
-
-Zen copies every tab into every window, so a session window would hold all of your tabs. In Zen, each session instead gets one tab in a "Claude · …" tab group at the end of your current window.
-
-- Claude can only touch tabs in its group, plus popups opened from them. Tabs it opens from its pages join the group. A tab you drag into the group becomes Claude's.
-- Claude works in the background and never switches your tab. Its pages run as background tabs, which some sites treat differently from the tab you're looking at.
-- When the session ends, its tabs are ungrouped and stay open.
-- Zen needs tab groups. If they are off, `tabs_context` says so.
-
-## Update and uninstall
-
-- **Update:** run `npx @llyfn/claude-in-firefox@latest install`. Firefox updates the add-on from addons.mozilla.org on its own.
-- **Uninstall:** run `npx @llyfn/claude-in-firefox uninstall`, then remove the add-on in `about:addons`. This removes the Claude Code entry, the Firefox registration and the bridge's files. `--no-claude` keeps the Claude Code entry.
-
-With `--no-claude`, or when `claude` isn't on your PATH, the installer prints the `claude mcp add` command for you to run. If a `firefox` entry already exists, remove it first with `claude mcp remove --scope user firefox`.
-
-## Other MCP clients
-
-The installer also prints a JSON block like this. Add it to your client's MCP configuration; for Claude Desktop, that is `claude_desktop_config.json`.
-
-```json
-{ "mcpServers": { "firefox": { "command": "<path to node>", "args": ["<app directory>/node_modules/@llyfn/claude-in-firefox/host/src/cli.js", "mcp"] } } }
+```bash
+npm test
+npm run lint
+MOZ_HEADLESS=1 FIREFOX_BIN=/usr/bin/firefox npm run e2e   # real Firefox in a temporary profile, no window
 ```
-
-Each client process is its own session, with its own window.
-
-## Troubleshooting
-
-- **"Firefox extension not connected".** Check that Firefox is running, the add-on is installed, and you ran the install command. If you reinstalled after an uninstall, restart Firefox. Native host errors appear in the Browser Console (⌘⇧J on macOS, Ctrl+Shift+J elsewhere), prefixed `claude-firefox native host:`.
-- **On Windows, "could not prove that it holds the key in pipe-key".** Restart Firefox: the bridge may still be running from before your last install. If that doesn't help, run the install command again, which recreates `pipe-name` and `pipe-key` in the app directory if they are missing or damaged. If the error persists, another program may be using the bridge's pipe name.
-- **It stopped working after a Node upgrade.** The installer remembers the first `node` on your PATH. Run the install command again.
-- **"Cannot access this page".** Firefox reserves that page for itself (see [Safety](#safety)).
-- **Clicks land in the wrong place.** Take a new screenshot first. Coordinates always refer to the tab's latest screenshot.
-
-The bridge lives in an app directory: `~/Library/Application Support/claude-in-firefox` on macOS, `~/.local/share/claude-in-firefox` on Linux, and `%LOCALAPPDATA%\claude-in-firefox` on Windows.
-
-## Contributing
-
-To build, test or release the add-on, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE)
+MIT, see `LICENSE`. GIF encoding uses [gifenc](https://github.com/mattdesl/gifenc) by Matt DesLauriers (MIT, `extension/vendor/gifenc/LICENSE.md`).
