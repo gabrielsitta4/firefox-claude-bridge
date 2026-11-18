@@ -361,8 +361,8 @@
   // The indicator's Stop pill takes real clicks only; synthetic input looks through it to the page.
   function pointTarget(doc, x, y) {
     const el = doc.elementFromPoint(x, y);
-    if (el?.tagName !== "CLAUDE-FIREFOX-INDICATOR") return el;
-    return doc.elementsFromPoint(x, y).find((candidate) => candidate.tagName !== "CLAUDE-FIREFOX-INDICATOR") ?? null;
+    if (el?.tagName !== "FIREFOX-CLAUDE-BRIDGE-INDICATOR") return el;
+    return doc.elementsFromPoint(x, y).find((candidate) => candidate.tagName !== "FIREFOX-CLAUDE-BRIDGE-INDICATOR") ?? null;
   }
 
   function locate({ x, y, ref }) {

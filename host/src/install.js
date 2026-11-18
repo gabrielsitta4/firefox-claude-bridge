@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { EXTENSION_ID, HOST_NAME, PACKAGE_NAME, PIPE_KEY_FILE, PIPE_NAME_FILE, REGISTRY_KEY, appDirFor, bridgeAddress, bridgeKey, nativeManifestPath, packageDirFor } from "./paths.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const MCP_NAME = "firefox";
+const MCP_NAME = "open-claude-in-firefox";
 
 const succeeds = (fn) => {
   try {
@@ -75,7 +75,7 @@ function verifyInstalled(pkgDir, source) {
 
 function isInstalledPackage(root) {
   const parts = root.split(/[\\/]/).filter(Boolean);
-  return parts.at(-2) === "@llyfn" && parts.at(-3) === "node_modules";
+  return parts.at(-1) === "firefox-claude-bridge" && parts.at(-2) === "node_modules";
 }
 
 async function installPackage({ appDir, pkgDir, packageRoot, run, env, platform }) {
@@ -87,7 +87,7 @@ async function installPackage({ appDir, pkgDir, packageRoot, run, env, platform 
     return;
   }
   // A folder install would symlink the clone; a packed tarball installs exactly what users get.
-  const packDir = fs.mkdtempSync(path.join(os.tmpdir(), "claude-firefox-pack-"));
+  const packDir = fs.mkdtempSync(path.join(os.tmpdir(), "firefox-claude-bridge-pack-"));
   try {
     const { stdout } = await npm(run, env, platform, ["pack", "--pack-destination", packDir, "--silent"], { cwd: packageRoot });
     const tarball = path.join(packDir, stdout.trim().split(/\r?\n/).pop());
@@ -112,9 +112,9 @@ export async function install({ homeDir = os.homedir(), platform = process.platf
   if (platform === "win32") {
     wrapperPath = path.join(appDir, "native-host.cmd");
     // The wrapper's bytes are decoded with the OEM code page, so it names the host script relative to itself instead of embedding profile paths.
-    fs.writeFileSync(wrapperPath, `@echo off\r\n"${nodePath.replace(/%/g, "%%")}" "%~dp0node_modules\\@llyfn\\claude-in-firefox\\host\\src\\native-host.js" %*\r\n`);
+    fs.writeFileSync(wrapperPath, `@echo off\r\n"${nodePath.replace(/%/g, "%%")}" "%~dp0node_modules\\firefox-claude-bridge\\host\\src\\native-host.js" %*\r\n`);
     if (/[^\x00-\x7f]/.test(nodePath)) warnings.push(`Node is installed at a path with non-ASCII characters (${nodePath}); Firefox may fail to start the native host. Install Node in a path with only ASCII characters if the add-on cannot connect.`);
-    if (!succeeds(() => bridgeAddress({ platform, appDir }))) fs.writeFileSync(path.join(appDir, PIPE_NAME_FILE), `\\\\.\\pipe\\claude-firefox-bridge-${randomBytes(16).toString("hex")}\n`);
+    if (!succeeds(() => bridgeAddress({ platform, appDir }))) fs.writeFileSync(path.join(appDir, PIPE_NAME_FILE), `\\\\.\\pipe\\firefox-claude-bridge-${randomBytes(16).toString("hex")}\n`);
     if (!succeeds(() => bridgeKey({ platform, appDir }))) fs.writeFileSync(path.join(appDir, PIPE_KEY_FILE), `${randomBytes(32).toString("hex")}\n`);
   } else {
     wrapperPath = path.join(appDir, "native-host");
@@ -123,7 +123,7 @@ export async function install({ homeDir = os.homedir(), platform = process.platf
   }
 
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-  const manifest = { name: HOST_NAME, description: "Claude Code Bridge for Firefox", path: wrapperPath, type: "stdio", allowed_extensions: [EXTENSION_ID] };
+  const manifest = { name: HOST_NAME, description: "Firefox Claude Bridge", path: wrapperPath, type: "stdio", allowed_extensions: [EXTENSION_ID] };
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   if (platform === "win32") await run("reg", ["add", REGISTRY_KEY, "/ve", "/t", "REG_SZ", "/d", manifestPath, "/f"]);
 

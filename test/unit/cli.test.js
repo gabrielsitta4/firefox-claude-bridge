@@ -28,9 +28,9 @@ test("--version prints the package version and unknown commands print the usage 
 });
 
 test("the install summary says what happened with Claude Code and shows the config for other clients", () => {
-  const base = { appDir: "/app", manifestPath: "/m.json", warnings: [], claudeCommand: 'claude mcp add --scope user firefox -- "/node" "/app/cli.js" mcp', mcpConfig: { mcpServers: { firefox: { command: "/node", args: ["/app/cli.js", "mcp"] } } } };
+  const base = { appDir: "/app", manifestPath: "/m.json", warnings: [], claudeCommand: 'claude mcp add --scope user open-claude-in-firefox -- "/node" "/app/cli.js" mcp', mcpConfig: { mcpServers: { firefox: { command: "/node", args: ["/app/cli.js", "mcp"] } } } };
   const registered = formatInstall({ ...base, claudeStatus: "registered" });
-  assert.match(registered, /^Installed Claude Code Bridge for Firefox \d+\.\d+\.\d+\n/);
+  assert.match(registered, /^Installed Firefox Claude Bridge \d+\.\d+\.\d+\n/);
   assert.match(registered, /App directory: {5}\/app\n/);
   assert.match(registered, /Native messaging: {2}\/m\.json\n/);
   assert.match(registered, /Claude Code: registered the "firefox" MCP server\./);
@@ -52,7 +52,7 @@ test("the install summary prints warnings right after the native messaging line"
 
 test("the uninstall summary lists what was removed", () => {
   assert.equal(formatUninstall({ removed: ["a", "b"], failed: [] }), "Removed:\n  a\n  b");
-  assert.equal(formatUninstall({ removed: [], failed: [] }), "Nothing to remove: Claude Code Bridge for Firefox is not installed.");
+  assert.equal(formatUninstall({ removed: [], failed: [] }), "Nothing to remove: Firefox Claude Bridge is not installed.");
 });
 
 test("the uninstall summary lists what could not be removed", () => {
@@ -66,9 +66,10 @@ test("the npm package ships the host and its CLI but not the extension or tests"
   const pack = process.env.npm_execpath
     ? spawnSync(process.execPath, [process.env.npm_execpath, ...args], { cwd: REPO, encoding: "utf8" })
     : spawnSync("npm", args, { cwd: REPO, encoding: "utf8", shell: process.platform === "win32" });
-  const [{ name, files }] = JSON.parse(pack.stdout);
+  const packed = JSON.parse(pack.stdout);
+  const [{ name, files }] = Array.isArray(packed) ? packed : Object.values(packed);
   const paths = files.map((f) => f.path);
-  assert.equal(name, "@llyfn/claude-in-firefox");
+  assert.equal(name, "firefox-claude-bridge");
   for (const expected of ["host/src/cli.js", "host/src/native-host.js", "host/src/mcp-server.js", "README.md", "LICENSE", "package.json"]) assert.ok(paths.includes(expected), expected);
   assert.equal(paths.some((p) => p.startsWith("extension/") || p.startsWith("test/") || p.startsWith("docs/")), false);
 });

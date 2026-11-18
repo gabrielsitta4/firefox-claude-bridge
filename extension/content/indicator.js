@@ -17,8 +17,8 @@
 
   function build() {
     // A host left by an injection from before an add-on reload no longer has a working button.
-    for (const stale of document.querySelectorAll("claude-firefox-indicator")) stale.remove();
-    host = document.createElement("claude-firefox-indicator");
+    for (const stale of document.querySelectorAll("firefox-claude-bridge-indicator")) stale.remove();
+    host = document.createElement("firefox-claude-bridge-indicator");
     host.style.cssText = "all: initial; position: fixed; inset: 0; pointer-events: none; z-index: 2147483647; display: none;";
     const root = host.attachShadow({ mode: "closed" });
     glow = document.createElement("div");

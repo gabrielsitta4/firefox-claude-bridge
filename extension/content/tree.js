@@ -4,7 +4,7 @@
 
   const MAX_NODES = 10_000;
   const REDACTED = "(sensitive value hidden)";
-  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "META", "LINK", "TITLE", "NOSCRIPT", "TEMPLATE", "CLAUDE-FIREFOX-INDICATOR"]);
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "META", "LINK", "TITLE", "NOSCRIPT", "TEMPLATE", "FIREFOX-CLAUDE-BRIDGE-INDICATOR"]);
   const LANDMARK_TAGS = new Set(["H1", "H2", "H3", "H4", "H5", "H6", "NAV", "MAIN", "HEADER", "FOOTER", "SECTION", "ARTICLE", "ASIDE"]);
   const INTERACTIVE_TAGS = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "DETAILS", "SUMMARY"]);
   const INTERACTIVE_ROLES = new Set(["button", "link", "checkbox", "radio", "switch", "tab", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "textbox", "searchbox", "combobox", "slider", "spinbutton", "treeitem"]);

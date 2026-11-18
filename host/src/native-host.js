@@ -45,7 +45,7 @@ export async function startNativeHost({ input, output, address, key = null, plat
       const sep = msg.id.indexOf(":");
       clients.get(Number(msg.id.slice(0, sep)))?.socket.write(encode({ ...msg, id: Number(msg.id.slice(sep + 1)) }));
     },
-    (err) => process.stderr.write(`claude-firefox native host: bad message from Firefox: ${err.message}\n`),
+    (err) => process.stderr.write(`firefox-claude-bridge native host: bad message from Firefox: ${err.message}\n`),
   );
 
   await new Promise((resolve, reject) => {
@@ -83,7 +83,7 @@ if (isMain(import.meta.url)) {
     process.stdin.on("end", () => process.exit(0));
     process.on("SIGTERM", () => { host.close(); process.exit(0); });
   } catch (err) {
-    process.stderr.write(`claude-firefox native host: ${err.message}\n`);
+    process.stderr.write(`firefox-claude-bridge native host: ${err.message}\n`);
     process.exit(1);
   }
 }

@@ -186,7 +186,7 @@ export async function startHarness() {
   if (await isLive(address)) throw new Error(`${address} is already served. Quit Firefox Developer Edition before running e2e.`);
   const fixtures = await startFixtures();
   // Without these, downloads land in the user's Downloads folder.
-  const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "claude-firefox-e2e-downloads-"));
+  const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "firefox-claude-bridge-e2e-downloads-"));
   // web-ext writes string prefs into the profile without escaping, and Firefox drops a pref with an unknown escape such as "\U".
   const downloadDir = downloads.replaceAll("\\", "\\\\");
   const bidiPort = await freePort();

@@ -4,21 +4,21 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const HOST_NAME = "claude_firefox_bridge";
-export const EXTENSION_ID = "claude-code-bridge@llyfn.github.io";
+export const HOST_NAME = "firefox_claude_bridge";
+export const EXTENSION_ID = "{9e7172f8-4242-430a-b3f7-e4c2898182ba}";
 
-export const PACKAGE_NAME = "@llyfn/claude-in-firefox";
+export const PACKAGE_NAME = "firefox-claude-bridge";
 export const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 export const PIPE_NAME_FILE = "pipe-name";
 export const PIPE_KEY_FILE = "pipe-key";
 export const REGISTRY_KEY = `HKCU\\Software\\Mozilla\\NativeMessagingHosts\\${HOST_NAME}`;
-const PIPE_NAME = /^\\\\\.\\pipe\\claude-firefox-bridge-[0-9a-f]{32}$/;
+const PIPE_NAME = /^\\\\\.\\pipe\\firefox-claude-bridge-[0-9a-f]{32}$/;
 const PIPE_KEY = /^[0-9a-f]{64}$/;
 
 export function appDirFor(homeDir = os.homedir(), platform = process.platform, env = process.env) {
-  if (platform === "darwin") return path.join(homeDir, "Library/Application Support/claude-in-firefox");
-  if (platform === "linux") return path.join(homeDir, ".local/share/claude-in-firefox");
-  if (platform === "win32") return path.join(env.LOCALAPPDATA || path.join(homeDir, "AppData", "Local"), "claude-in-firefox");
+  if (platform === "darwin") return path.join(homeDir, "Library/Application Support/firefox-claude-bridge");
+  if (platform === "linux") return path.join(homeDir, ".local/share/firefox-claude-bridge");
+  if (platform === "win32") return path.join(env.LOCALAPPDATA || path.join(homeDir, "AppData", "Local"), "firefox-claude-bridge");
   throw new Error(`Unsupported platform "${platform}": supported platforms are macOS, Linux and Windows.`);
 }
 
@@ -28,14 +28,14 @@ export function nativeManifestPath(homeDir = os.homedir(), platform = process.pl
   return path.join(appDirFor(homeDir, platform, env), `${HOST_NAME}.json`);
 }
 
-export const packageDirFor = (appDir) => path.join(appDir, "node_modules", "@llyfn", "claude-in-firefox");
+export const packageDirFor = (appDir) => path.join(appDir, "node_modules", "firefox-claude-bridge");
 
 // Firefox and Claude Code start the two ends with different environments, so the path must not depend on the
 // environment: the home folder comes from the password database, not HOME. macOS limits a socket path to 103 bytes
 // (Linux to 107), so a longer one falls back to a fixed per-user folder under /tmp.
 export function socketPathFor(platform = process.platform, { homedir, uid } = os.userInfo()) {
   const inAppDir = path.join(appDirFor(homedir, platform), "run", "bridge.sock");
-  return Buffer.byteLength(inAppDir) <= 103 ? inAppDir : `/tmp/claude-firefox-bridge-${uid}/bridge.sock`;
+  return Buffer.byteLength(inAppDir) <= 103 ? inAppDir : `/tmp/firefox-claude-bridge-${uid}/bridge.sock`;
 }
 
 function readAppFile(appDir, name, pattern, what) {
@@ -44,7 +44,7 @@ function readAppFile(appDir, name, pattern, what) {
   try {
     value = fs.readFileSync(file, "utf8").trim();
   } catch {}
-  if (!pattern.test(value)) throw new Error(`No valid ${what} in ${file}. Run \`npx ${PACKAGE_NAME} install\`.`);
+  if (!pattern.test(value)) throw new Error(`No valid ${what} in ${file}. Run \`npm run install-host\`.`);
   return value;
 }
 

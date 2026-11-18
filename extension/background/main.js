@@ -62,4 +62,4 @@ const tools = {
 
 let native = null;
 const dispatch = createDispatcher({ tools, sessions, activity, control, dialogs, send: (msg) => native.send(msg) });
-native = connectNative({ api, name: "claude_firefox_bridge", onMessage: dispatch });
+native = connectNative({ api, name: "firefox_claude_bridge", onMessage: dispatch });

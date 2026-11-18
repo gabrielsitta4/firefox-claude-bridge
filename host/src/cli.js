@@ -3,7 +3,7 @@ import { install, uninstall } from "./install.js";
 import { runMcpServer } from "./mcp-server.js";
 import { PACKAGE_VERSION, isMain } from "./paths.js";
 
-export const USAGE = `Usage: claude-firefox <command>
+export const USAGE = `Usage: firefox-claude-bridge <command>
 
 Commands:
   install [--no-claude]    Install the bridge for Firefox and register it with Claude Code
@@ -31,7 +31,7 @@ export function formatInstall({ appDir, manifestPath, claudeStatus, claudeError,
     failed: `Claude Code: registering the "firefox" MCP server failed (${claudeError}). Register it with:\n  ${claudeCommand}`,
   }[claudeStatus];
   return [
-    `Installed Claude Code Bridge for Firefox ${PACKAGE_VERSION}`,
+    `Installed Firefox Claude Bridge ${PACKAGE_VERSION}`,
     `  App directory:     ${appDir}`,
     `  Native messaging:  ${manifestPath}`,
     ...warnings.map((warning) => `Warning: ${warning}`),
@@ -46,7 +46,7 @@ export function formatInstall({ appDir, manifestPath, claudeStatus, claudeError,
 }
 
 export function formatUninstall({ removed, failed }) {
-  if (!removed.length && !failed.length) return "Nothing to remove: Claude Code Bridge for Firefox is not installed.";
+  if (!removed.length && !failed.length) return "Nothing to remove: Firefox Claude Bridge is not installed.";
   return [
     ...(removed.length ? ["Removed:", ...removed.map((item) => `  ${item}`)] : []),
     ...(failed.length ? ["Could not remove:", ...failed.map(({ path, error }) => `  ${path}: ${error}`), "Close Firefox and run uninstall again."] : []),
@@ -73,7 +73,7 @@ if (isMain(import.meta.url)) {
   try {
     await main(process.argv.slice(2));
   } catch (err) {
-    console.error(`claude-firefox: ${err.message}`);
+    console.error(`firefox-claude-bridge: ${err.message}`);
     process.exitCode = 1;
   }
 }

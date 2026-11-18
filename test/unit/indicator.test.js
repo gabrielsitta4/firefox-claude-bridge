@@ -23,7 +23,7 @@ function setup({ reply } = {}) {
 test("the session pill offers Stop while active and Resume while stopped", () => {
   const { w, roots, indicator } = setup();
   indicator.session({ state: "active" });
-  const host = w.document.querySelector("claude-firefox-indicator");
+  const host = w.document.querySelector("firefox-claude-bridge-indicator");
   assert.equal(host.style.display, "block");
   assert.match(roots[0].textContent, /Claude is using this window/);
   assert.equal(roots[0].querySelector("button").textContent, "Stop");
@@ -44,10 +44,10 @@ test("script-generated clicks on the pill are ignored", () => {
 
 test("screenshots hide the pill and a host left by an earlier injection is replaced", () => {
   const { w, indicator } = setup();
-  const stale = w.document.createElement("claude-firefox-indicator");
+  const stale = w.document.createElement("firefox-claude-bridge-indicator");
   w.document.documentElement.append(stale);
   indicator.session({ state: "active" });
-  const hosts = w.document.querySelectorAll("claude-firefox-indicator");
+  const hosts = w.document.querySelectorAll("firefox-claude-bridge-indicator");
   assert.equal(hosts.length, 1);
   assert.notEqual(hosts[0], stale);
   indicator.suspend();
@@ -59,14 +59,14 @@ test("screenshots hide the pill and a host left by an earlier injection is repla
 test("a state of null on a fresh page builds no host", () => {
   const { w, indicator } = setup();
   indicator.session({ state: null });
-  assert.equal(w.document.querySelector("claude-firefox-indicator"), null);
+  assert.equal(w.document.querySelector("firefox-claude-bridge-indicator"), null);
 });
 
 test("the state answered to the injection query shows the pill", async () => {
   const { w, sent } = setup({ reply: { state: "stopped" } });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(plain(sent), [{ type: "indicator.query" }]);
-  assert.equal(w.document.querySelector("claude-firefox-indicator").style.display, "block");
+  assert.equal(w.document.querySelector("firefox-claude-bridge-indicator").style.display, "block");
 });
 
 test("the pill button never takes focus from the page", () => {

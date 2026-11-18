@@ -392,7 +392,7 @@ describe("session window", () => {
   test("Claude's click at the Stop pill's position reaches the page beneath", async () => {
     const probe = /- (ref_\d+):/.exec(textOf(await h.call("find", { tabId, query: "Probe pill button" })))[1];
     await h.call("computer", { tabId, action: "left_click", ref: probe });
-    await eventually(async () => assert.match(await log(), /at the pill: claude-firefox-indicator/));
+    await eventually(async () => assert.match(await log(), /at the pill: firefox-claude-bridge-indicator/));
     const shot = textOf(await h.call("computer", { tabId, action: "screenshot" }));
     const [, w, hgt] = /Screenshot (\d+)x(\d+)/.exec(shot).map(Number);
     await h.call("computer", { tabId, action: "left_click", coordinate: [Math.round(w / 2), hgt - 20] });
@@ -435,7 +435,7 @@ describe("trusted input through WebDriver BiDi", () => {
     const tabId = await openTab("/session.html?real-click");
     const context = await h.bidi.contextOf("/session.html?real-click");
     const pillButton = (label) => eventually(async () => {
-      const button = await h.bidi.locate(context, "button", await h.bidi.shadowRootOf(context, "claude-firefox-indicator"));
+      const button = await h.bidi.locate(context, "button", await h.bidi.shadowRootOf(context, "firefox-claude-bridge-indicator"));
       const [x, y, text] = await h.bidi.centerOf(context, button);
       assert.equal(text, label);
       assert.ok(x > 0 && y > 0, "the pill is not showing");
