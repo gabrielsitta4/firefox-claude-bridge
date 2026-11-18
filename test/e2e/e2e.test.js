@@ -209,7 +209,7 @@ describe("computer", () => {
 
   test("screenshot returns a JPEG image block", async () => {
     const result = await computer({ action: "screenshot" });
-    assert.match(textOf(result), /^Screenshot \d+x\d+ \(jpeg\)$/);
+    assert.match(textOf(result), /^Screenshot \d+x\d+ \(jpeg\)\. Image ID: img_\d+$/);
     assert.equal(imagesOf(result)[0].mimeType, "image/jpeg");
     assert.ok(imagesOf(result)[0].data.length > 1000);
   });
@@ -363,6 +363,22 @@ describe("file_upload and browser_batch", () => {
     const sample = fileURLToPath(new URL("./pages/upload-sample.txt", import.meta.url));
     assert.match(textOf(await h.call("file_upload", { tabId, ref, paths: [sample] })), /^Uploaded 1 file\(s\) to ref_\d+: upload-sample\.txt$/);
     assert.match(textOf(await h.call("get_page_text", { tabId })), /upload-sample\.txt 13 text\/plain/);
+  });
+
+  test("upload_image puts a screenshot into a file input and drops it on a drop zone", async () => {
+    const tabId = await openTab("/drop.html");
+    const shot = textOf(await h.call("computer", { tabId, action: "screenshot" }));
+    const imageId = /Image ID: (img_\d+)/.exec(shot)[1];
+    const page = textOf(await h.call("read_page", { tabId }));
+    const input = /button "Attachment" \[(ref_\d+)\]/.exec(page)[1];
+    assert.equal(textOf(await h.call("upload_image", { tabId, imageId, ref: input })), "Put image.jpg into the file input");
+    assert.match(textOf(await h.call("upload_image", { tabId, imageId, coordinate: [200, 150], filename: "shot.jpg" })), /^Dropped shot\.jpg on <div>$/);
+    const zone = /region "Drop zone" \[(ref_\d+)\]/.exec(page)[1];
+    assert.match(textOf(await h.call("upload_image", { tabId, imageId, ref: zone, filename: "again.jpg" })), /^Dropped again\.jpg on <div>$/);
+    const log = textOf(await h.call("get_page_text", { tabId }));
+    assert.match(log, /input image\.jpg \d+ image\/jpeg/);
+    assert.match(log, /dropped shot\.jpg \d+ image\/jpeg/);
+    assert.match(log, /dropped again\.jpg \d+ image\/jpeg/);
   });
 
   test("browser_batch runs steps in order and stops at the first error", async () => {

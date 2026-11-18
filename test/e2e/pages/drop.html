@@ -1,0 +1,11 @@
+<!doctype html><title>Drop</title>
+<label for="file">Attachment</label><input id="file" type="file">
+<div id="zone" role="region" aria-label="Drop zone" style="position:fixed;left:0;top:40px;width:100%;height:300px;background:#eee">Drop files here</div>
+<pre id="log"></pre>
+<script>
+  const log = (text) => { document.getElementById("log").textContent += `${text}\n`; };
+  document.getElementById("file").addEventListener("change", (e) => { for (const f of e.target.files) log(`input ${f.name} ${f.size} ${f.type}`); });
+  const zone = document.getElementById("zone");
+  zone.addEventListener("dragover", (e) => e.preventDefault());
+  zone.addEventListener("drop", (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) log(`dropped ${f.name} ${f.size} ${f.type}`); });
+</script>

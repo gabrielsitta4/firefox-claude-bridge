@@ -4,6 +4,7 @@ import { createContent } from "./content.js";
 import { createControl } from "./control.js";
 import { createDialogLog } from "./dialogs.js";
 import { createDispatcher } from "./dispatch.js";
+import { createImageStore } from "./images.js";
 import { createLogStore, installLogListeners } from "./logs.js";
 import { connectNative } from "./native.js";
 import { createPresence } from "./presence.js";
@@ -26,6 +27,7 @@ const presence = createPresence({ api, content, sessions });
 const control = createControl({ sessions, onChange: (sessionId) => presence.refreshSession(sessionId), onClosed: (tabs) => presence.refreshTabs(tabs) });
 const store = createLogStore();
 const dialogs = createDialogLog();
+const images = createImageStore();
 installLogListeners(api, store);
 presence.install();
 
@@ -57,7 +59,7 @@ api.runtime.onMessage.addListener((msg, sender) => {
 const tools = {
   ...tabTools({ api, sessions }),
   ...pageTools({ api, content }),
-  ...computerTool({ api, content, capture }),
+  ...computerTool({ api, content, capture, images }),
   ...logTools({ store }),
   ...scriptTools({ api }),
 };

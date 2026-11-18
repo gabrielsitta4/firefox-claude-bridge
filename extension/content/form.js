@@ -100,23 +100,33 @@
     return `Selected "${option.text.trim()}" (previous: "${previous}")`;
   }
 
-  function setFiles({ ref, files, guard }) {
-    const el = cf.tree.resolve(ref);
-    if (el.tagName.toUpperCase() !== "INPUT" || el.type !== "file") throw new Error(`${ref} is not an <input type="file">`);
-    cf.dom.guardHost(guard);
-    const win = el.ownerDocument.defaultView;
-    const transfer = new win.DataTransfer();
+  function transferOf(win, files) {
+    const page = win.wrappedJSObject;
+    const transfer = new page.DataTransfer();
     for (const file of files) {
       const binary = atob(file.base64);
-      const bytes = new Uint8Array(binary.length);
+      const bytes = new page.Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      transfer.items.add(new win.File([bytes], file.name, { type: file.mimeType }));
+      transfer.items.add(new page.File(cloneInto([bytes], win), file.name, cloneInto({ type: file.mimeType }, win)));
     }
-    el.files = transfer.files;
+    return transfer;
+  }
+
+  const isFileInput = (el) => el.tagName.toUpperCase() === "INPUT" && el.type === "file";
+
+  function putFiles(el, files) {
+    el.files = transferOf(el.ownerDocument.defaultView, files).files;
     fire(el, "input");
     fire(el, "change");
+  }
+
+  function setFiles({ ref, files, guard }) {
+    const el = cf.tree.resolve(ref);
+    if (!isFileInput(el)) throw new Error(`${ref} is not an <input type="file">`);
+    cf.dom.guardHost(guard);
+    putFiles(el, files);
     return `Uploaded ${files.length} file(s) to ${ref}: ${files.map((f) => f.name).join(", ")}`;
   }
 
-  cf.form = { setValue, setFiles };
+  cf.form = { setValue, setFiles, transferOf, isFileInput, putFiles };
 })();

@@ -567,5 +567,21 @@
     return { point: topPoint(over, x, y) };
   }
 
-  cf.input = { viewport, type, keys, parseKeySpec, click, hover, scroll, scrollTo, drag };
+  function dropFiles({ x, y, ref, files, guard = null }) {
+    const at = locate({ x, y, ref });
+    if (at.redirect) return { redirect: at.redirect };
+    cf.dom.guardHost(guard);
+    const name = files.map((f) => f.name).join(", ");
+    if (cf.form.isFileInput(at.el)) {
+      cf.form.putFiles(at.el, files);
+      return { text: `Put ${name} into the file input` };
+    }
+    const data = cf.form.transferOf(at.el.ownerDocument.defaultView, files);
+    fire(at.el, "dragenter", at.x, at.y, { dataTransfer: data });
+    fire(at.el, "dragover", at.x, at.y, { dataTransfer: data });
+    const accepted = !fire(at.el, "drop", at.x, at.y, { dataTransfer: data });
+    return { text: `Dropped ${name} on <${tagOf(at.el).toLowerCase()}>${accepted ? "" : " (the page did not handle the drop)"}`, point: topPoint(at.el, at.x, at.y) };
+  }
+
+  cf.input = { viewport, type, keys, parseKeySpec, click, hover, scroll, scrollTo, drag, dropFiles };
 })();

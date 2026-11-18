@@ -151,6 +151,21 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { paths: { type: "array", items: { type: "string" }, minItems: 1 }, ref: { type: "string" }, tabId }, required: ["paths", "ref", "tabId"] },
   },
   {
+    name: "upload_image",
+    description: 'Give the page an image captured earlier in this session by computer screenshot or zoom, as a file. With ref to an <input type="file"> (hidden ones work), the image goes into the input; with ref to another element, or with coordinate, it is dropped there as a drag and drop, for drop zones such as editors and galleries. Use the Image ID printed with the screenshot. Provide either ref or coordinate.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        imageId: { type: "string", description: 'Image ID from a screenshot or zoom result, e.g. "img_3".' },
+        ref: { type: "string", description: "Element ref from read_page or find: a file input or a drop target." },
+        coordinate: point("[x, y] in screenshot pixels of the drop target."),
+        filename: { type: "string", description: 'File name the page sees. Default "image.jpg" for screenshots and "image.png" for zoom images.' },
+        tabId,
+      },
+      required: ["imageId", "tabId"],
+    },
+  },
+  {
     name: "browser_batch",
     description: "Run several browser tool calls in order in one round trip, stopping at the first error. Use it whenever you can predict the next steps, e.g. click → type → key Enter → screenshot. Coordinates refer to the latest screenshot of the tab, including one taken earlier in the same batch.",
     inputSchema: {

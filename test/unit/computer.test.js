@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { computerTool } from "../../extension/background/tools/computer.js";
+import { createImageStore } from "../../extension/background/images.js";
 
 function setup(replies = {}, { suffix = "" } = {}) {
   const calls = [];
@@ -32,9 +33,14 @@ function setup(replies = {}, { suffix = "" } = {}) {
     watched.push(watcher);
     return watcher;
   };
-  const { computer } = computerTool({ api, content, capture, watch });
+  const images = createImageStore();
+  const { computer, upload_image } = computerTool({ api, content, capture, images, watch });
   const tab = { id: 1, url: "https://a.test/", windowId: 3, groupId: 9 };
-  return { run: (args, signal) => computer.run({ tab, args, signal }), calls, created, grouped, watched };
+  return {
+    run: (args, signal) => computer.run({ tab, args, signal, sessionId: "s1" }),
+    upload: (args, sessionId = "s1") => upload_image.run({ tab, args, sessionId }),
+    calls, created, grouped, watched, images,
+  };
 }
 
 test("coordinate clicks map to CSS pixels, accept numeric strings and carry the host guard", async () => {
@@ -85,7 +91,7 @@ test("reload chords reload the tab and other keys report what was pressed", asyn
 
 test("screenshot, scroll and zoom return image blocks and bad input is rejected", async () => {
   const { run } = setup();
-  assert.deepEqual(await run({ action: "screenshot" }), [{ type: "text", text: "Screenshot 640x400 (jpeg)" }, { type: "image", data: "AAAA", mimeType: "image/jpeg" }]);
+  assert.deepEqual(await run({ action: "screenshot" }), [{ type: "text", text: "Screenshot 640x400 (jpeg). Image ID: img_1" }, { type: "image", data: "AAAA", mimeType: "image/jpeg" }]);
   const scrolled = await run({ action: "scroll", coordinate: [1, 1], scroll_direction: "down" });
   assert.equal(scrolled[0].text, "Scrolled down by 3 at (1, 1)");
   assert.equal(scrolled.at(-1).type, "image");
@@ -120,4 +126,25 @@ test("an aborted wait returns early", async () => {
   controller.abort();
   await waiting;
   assert.ok(Date.now() - started < 1000);
+});
+
+test("screenshots get image IDs that upload_image sends to the page as files", async () => {
+  const { run, upload, calls } = setup({ "0:input.dropFiles": () => ({ text: "Put image.jpg into the file input" }) });
+  const [{ text }] = await run({ action: "screenshot" });
+  const imageId = /Image ID: (img_\d+)/.exec(text)[1];
+  assert.equal(await upload({ imageId, ref: "ref_4" }), "Put image.jpg into the file input");
+  assert.deepEqual(calls.at(-1), [0, "input.dropFiles", { ref: "ref_4", files: [{ name: "image.jpg", mimeType: "image/jpeg", base64: "AAAA" }], guard: { host: "a.test", action: "upload_image" } }]);
+  await upload({ imageId, coordinate: [5, 6], filename: "shot.jpg" });
+  assert.deepEqual([calls.at(-1)[2].x, calls.at(-1)[2].y, calls.at(-1)[2].files[0].name], [10, 12, "shot.jpg"]);
+});
+
+test("zoom images default to a .png name, and image IDs belong to their session", async () => {
+  const { run, upload, calls } = setup();
+  const zoomed = await run({ action: "zoom", region: [0, 0, 10, 10] });
+  const imageId = /Image ID: (img_\d+)/.exec(zoomed[0].text)[1];
+  await upload({ imageId, ref: "ref_1" });
+  assert.equal(calls.at(-1)[2].files[0].name, "image.png");
+  await assert.rejects(upload({ imageId, ref: "ref_1" }, "other-session"), /Unknown imageId "img_\d+"/);
+  await assert.rejects(upload({ imageId: "img_999", ref: "ref_1" }), /Unknown imageId "img_999"/);
+  await assert.rejects(upload({ imageId, ref: "ref_1", coordinate: [1, 1] }), /either ref or coordinate/);
 });

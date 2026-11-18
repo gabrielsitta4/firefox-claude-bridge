@@ -27,7 +27,7 @@ const clampInt = (value, min, max, fallback) => {
 };
 const image = (shot) => ({ type: "image", data: shot.base64, mimeType: shot.mimeType });
 
-export function computerTool({ api, content, capture, watch = watchNavigation }) {
+export function computerTool({ api, content, capture, images, watch = watchNavigation }) {
   async function act(tab, frameId, op, opArgs, action) {
     let frame = frameId;
     let args = { ...opArgs, guard: await guardFor(api, tab, frameId, action) };
@@ -57,13 +57,13 @@ export function computerTool({ api, content, capture, watch = watchNavigation })
     if (frameId === 0 && point) await content.call(tabId, 0, "indicator.moveCursor", point).catch(() => {});
   }
 
-  async function screenshotBlocks(tab, scale) {
+  async function screenshotBlocks(tab, scale, sessionId) {
     const shot = await capture.screenshot(tab.id, { scale });
     const scaled = shot.width !== shot.frame.width ? `, scaled; coordinates use the ${shot.frame.width}x${shot.frame.height} frame` : "";
-    return [{ type: "text", text: `Screenshot ${shot.width}x${shot.height} (jpeg)${scaled}` }, image(shot)];
+    return [{ type: "text", text: `Screenshot ${shot.width}x${shot.height} (jpeg)${scaled}. Image ID: ${images.add(sessionId, shot)}` }, image(shot)];
   }
 
-  async function perform(tab, args, signal) {
+  async function perform(tab, args, signal, sessionId) {
     const { action } = args;
     if (CLICKS[action]) {
       const [button, count, verb] = CLICKS[action];
@@ -82,12 +82,12 @@ export function computerTool({ api, content, capture, watch = watchNavigation })
     }
     switch (action) {
       case "screenshot":
-        return screenshotBlocks(tab, args.scale);
+        return screenshotBlocks(tab, args.scale, sessionId);
       case "zoom": {
         if (!Array.isArray(args.region) || args.region.length !== 4) throw new Error("zoom: region [x0, y0, x1, y1] is required");
         const region = args.region.map(Number);
         const shot = await capture.zoom(tab.id, region, { scale: args.scale });
-        return [{ type: "text", text: `Zoomed region (${region[0]}, ${region[1]})-(${region[2]}, ${region[3]}) at ${shot.width}x${shot.height}` }, image(shot)];
+        return [{ type: "text", text: `Zoomed region (${region[0]}, ${region[1]})-(${region[2]}, ${region[3]}) at ${shot.width}x${shot.height}. Image ID: ${images.add(sessionId, shot)}` }, image(shot)];
       }
       case "wait": {
         const seconds = Number(args.duration);
@@ -109,7 +109,7 @@ export function computerTool({ api, content, capture, watch = watchNavigation })
         const target = pointerTarget(tab, args, action);
         await act(tab, target.frameId, "input.scroll", { ...target.args, dx: direction[0] * amount * 100, dy: direction[1] * amount * 100 }, action);
         await sleep(200);
-        return [{ type: "text", text: `Scrolled ${args.scroll_direction} by ${amount} ${target.label}` }, ...(await screenshotBlocks(tab, 1))];
+        return [{ type: "text", text: `Scrolled ${args.scroll_direction} by ${amount} ${target.label}` }, ...(await screenshotBlocks(tab, 1, sessionId))];
       }
       case "scroll_to": {
         if (args.ref == null) throw new Error("scroll_to: ref is required");
@@ -147,12 +147,12 @@ export function computerTool({ api, content, capture, watch = watchNavigation })
     }
   }
 
-  async function run({ tab, args, signal }) {
-    if (!SETTLING.has(args.action)) return perform(tab, args, signal);
+  async function run({ tab, args, signal, sessionId }) {
+    if (!SETTLING.has(args.action)) return perform(tab, args, signal, sessionId);
     const navigation = watch(api, tab.id, { signal });
     let result;
     try {
-      result = await perform(tab, args, signal);
+      result = await perform(tab, args, signal, sessionId);
     } catch (err) {
       navigation.stop();
       throw err;
@@ -161,5 +161,15 @@ export function computerTool({ api, content, capture, watch = watchNavigation })
     return suffix ? `${result} ${suffix}` : result;
   }
 
-  return { computer: { tabScoped: true, run } };
+  async function uploadImage({ tab, args, sessionId }) {
+    const stored = images.get(sessionId, args.imageId);
+    const name = args.filename || (stored.mimeType === "image/png" ? "image.png" : "image.jpg");
+    const files = [{ name, mimeType: stored.mimeType, base64: stored.base64 }];
+    const target = pointerTarget(tab, args, "upload_image");
+    const result = await act(tab, target.frameId, "input.dropFiles", { ...target.args, files }, "upload_image");
+    await moveCursor(tab.id, target.frameId, result.point);
+    return result.text;
+  }
+
+  return { computer: { tabScoped: true, run }, upload_image: { tabScoped: true, run: uploadImage } };
 }
