@@ -16,6 +16,8 @@ export const BATCH_TIMEOUT_MS = 90_000;
 export const HANDSHAKE_TIMEOUT_MS = 5_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PROBE_TIMEOUT_MS = 5_000;
+export const RECONNECT_WAIT_MS = 10_000;
+const RECONNECT_POLL_MS = 250;
 export const NOT_CONNECTED_MESSAGE = "Firefox extension not connected — is Firefox running with the Firefox Claude Bridge add-on installed, and has `npm run install-host` been run?";
 const UNVERIFIED_HOST_MESSAGE = "The process serving the bridge pipe could not prove that it holds the key in pipe-key, so another program may be using the pipe name.";
 
@@ -35,17 +37,19 @@ export class BridgeClient {
   #key;
   #platform;
   #handshakeTimeoutMs;
+  #reconnectWaitMs;
   #socket = null;
   #connectedAddress = null;
   #connecting = null;
   #pending = new Map();
   #nextId = 1;
 
-  constructor({ address, key = null, sessionId, platform = process.platform, handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS, browsers = null }) {
+  constructor({ address, key = null, sessionId, platform = process.platform, handshakeTimeoutMs = HANDSHAKE_TIMEOUT_MS, reconnectWaitMs = RECONNECT_WAIT_MS, browsers = null }) {
     this.#address = typeof address === "function" ? address : () => address;
     this.#key = typeof key === "function" ? key : () => key;
     this.#platform = platform;
     this.#handshakeTimeoutMs = handshakeTimeoutMs;
+    this.#reconnectWaitMs = reconnectWaitMs;
     this.sessionId = sessionId;
     this.browsers = browsers;
   }
@@ -55,7 +59,7 @@ export class BridgeClient {
   }
 
   async call(tool, args, timeoutMs) {
-    const socket = await this.#connect();
+    const socket = await this.#connectWaiting(Math.min(timeoutMs, this.#reconnectWaitMs));
     const id = this.#nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -73,6 +77,18 @@ export class BridgeClient {
   close() {
     this.#socket?.destroy();
     this.#socket = null;
+  }
+
+  async #connectWaiting(waitMs) {
+    const deadline = Date.now() + waitMs;
+    for (;;) {
+      try {
+        return await this.#connect();
+      } catch (err) {
+        if (!err.message.startsWith(NOT_CONNECTED_MESSAGE) || Date.now() + RECONNECT_POLL_MS > deadline) throw err;
+        await new Promise((resolve) => setTimeout(resolve, RECONNECT_POLL_MS));
+      }
+    }
   }
 
   #connect() {

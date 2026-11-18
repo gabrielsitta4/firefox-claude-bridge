@@ -261,3 +261,19 @@ test("with one browser switch_browser only reports it", async () => {
   const bridge = { browsers: picker, currentAddress: async () => "/run/a.sock", close() { throw new Error("must not close"); } };
   assert.equal((await callTool(bridge, "switch_browser", {})).content[0].text, "Only one browser is connected: Firefox 158.0 (A).");
 });
+
+test("a call made while Firefox restarts waits for the native host to come back", async (t) => {
+  const address = tempAddress();
+  const client = new BridgeClient({ address, sessionId: "s1", reconnectWaitMs: 3000 });
+  setTimeout(async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const host = await startNativeHost({ input, output, address });
+    t.after(() => host.close());
+    onMessages(output, (msg) => { if (msg.type === "call") input.write(encode({ type: "result", id: msg.id, content: [{ type: "text", text: "back" }], isError: false })); });
+  }, 600);
+  const started = Date.now();
+  assert.deepEqual(await client.call("tabs_create_mcp", {}, 5000), ok("back"));
+  assert.ok(Date.now() - started >= 500);
+  client.close();
+});
