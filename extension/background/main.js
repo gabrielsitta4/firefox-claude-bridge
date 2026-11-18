@@ -11,6 +11,7 @@ import { createSessions } from "./sessions.js";
 import { logTools } from "./tools/logs.js";
 import { pageTools } from "./tools/page.js";
 import { computerTool } from "./tools/computer.js";
+import { scriptTools } from "./tools/script.js";
 import { tabTools } from "./tools/tabs.js";
 
 const api = browser;
@@ -58,6 +59,7 @@ const tools = {
   ...pageTools({ api, content }),
   ...computerTool({ api, content, capture }),
   ...logTools({ store }),
+  ...scriptTools({ api }),
 };
 
 let native = null;

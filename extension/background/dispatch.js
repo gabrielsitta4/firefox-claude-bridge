@@ -37,7 +37,7 @@ export function createDispatcher({ tools, sessions, activity, control, dialogs, 
   }
 
   async function notes({ sessionId, tool }) {
-    if (tool === "tabs_context") return [];
+    if (tool === "tabs_context_mcp") return [];
     const changes = await sessions.tabChanges(sessionId).catch(() => "");
     return changes ? [{ type: "text", text: changes }] : [];
   }

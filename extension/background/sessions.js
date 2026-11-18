@@ -1,7 +1,7 @@
 const COLORS = ["orange", "blue", "green", "purple", "cyan", "pink", "yellow", "red"];
 const KEY = "claudeSession";
 const STATUS_SUFFIX = { new: "", busy: " · working", idle: "" };
-export const NO_SESSION_MESSAGE = "This session has no window yet. Call tabs_context with createIfEmpty: true first.";
+export const NO_SESSION_MESSAGE = "This session has no window yet. Call tabs_context_mcp with createIfEmpty: true first.";
 export const NEEDS_GROUPS_MESSAGE = "Claude sessions in this browser need tab groups. Set browser.tabs.groups.enabled to true in about:config.";
 
 // A grouped session lives in a tab group of the user's window and owns only the tabs in that group, plus its popup windows.

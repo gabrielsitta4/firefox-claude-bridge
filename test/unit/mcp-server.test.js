@@ -19,9 +19,9 @@ function fakeBridge(handler) {
   return { calls, call: async (tool, args, timeoutMs) => { calls.push({ tool, args, timeoutMs }); return handler(tool, args); } };
 }
 
-test("the 14 tools have unique names and object input schemas", () => {
-  assert.equal(TOOLS.length, 14);
-  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 14);
+test("the 15 tools have unique names and object input schemas", () => {
+  assert.equal(TOOLS.length, 15);
+  assert.equal(new Set(TOOLS.map((t) => t.name)).size, 15);
   for (const tool of TOOLS) assert.equal(tool.inputSchema.type, "object", tool.name);
 });
 
@@ -34,8 +34,8 @@ test("unknown tools and missing required arguments never reach Firefox", async (
 
 test("ordinary tools are forwarded with the 30 s timeout", async () => {
   const bridge = fakeBridge(() => ok("done"));
-  assert.deepEqual(await callTool(bridge, "tabs_create", {}), ok("done"));
-  assert.deepEqual(bridge.calls, [{ tool: "tabs_create", args: {}, timeoutMs: 30_000 }]);
+  assert.deepEqual(await callTool(bridge, "tabs_create_mcp", {}), ok("done"));
+  assert.deepEqual(bridge.calls, [{ tool: "tabs_create_mcp", args: {}, timeoutMs: 30_000 }]);
 });
 
 test("browser_batch runs actions in order, prefixes text and passes images through", async () => {
@@ -50,7 +50,7 @@ test("browser_batch runs actions in order, prefixes text and passes images throu
 test("browser_batch stops at the first error", async () => {
   const bridge = fakeBridge((tool) => (tool === "find" ? { content: [{ type: "text", text: "boom" }], isError: true } : ok("fine")));
   const result = await callTool(bridge, "browser_batch", {
-    actions: [{ name: "find", input: { tabId: 1, query: "q" } }, { name: "tabs_create", input: {} }],
+    actions: [{ name: "find", input: { tabId: 1, query: "q" } }, { name: "tabs_create_mcp", input: {} }],
   });
   assert.equal(result.isError, true);
   assert.deepEqual(result.content, [{ type: "text", text: "[0:find] boom" }]);
@@ -102,9 +102,9 @@ async function fakeHost(socketPath, onCall, onHello = () => {}) {
 
 test("BridgeClient reports not connected when no host is listening", async () => {
   const client = new BridgeClient({ address: tempAddress(), sessionId: "s" });
-  await assert.rejects(client.call("tabs_create", {}, 1000), { message: NOT_CONNECTED_MESSAGE });
+  await assert.rejects(client.call("tabs_create_mcp", {}, 1000), { message: NOT_CONNECTED_MESSAGE });
   const missing = new BridgeClient({ address: "/tmp/cfb-does-not-exist/bridge.sock", sessionId: "s" });
-  await assert.rejects(missing.call("tabs_create", {}, 1000), { message: NOT_CONNECTED_MESSAGE });
+  await assert.rejects(missing.call("tabs_create_mcp", {}, 1000), { message: NOT_CONNECTED_MESSAGE });
 });
 
 test("BridgeClient sends hello once and resolves results by id", async (t) => {
@@ -112,9 +112,9 @@ test("BridgeClient sends hello once and resolves results by id", async (t) => {
   const host = await fakeHost(socketPath, (msg, reply) => reply({ type: "result", id: msg.id, content: [{ type: "text", text: `${msg.tool} ok` }], isError: false }));
   const client = new BridgeClient({ address: socketPath, sessionId: "s1" });
   t.after(async () => { client.close(); await host.close(); });
-  const [a, b] = await Promise.all([client.call("tabs_create", {}, 1000), client.call("tabs_context", {}, 1000)]);
-  assert.equal(a.content[0].text, "tabs_create ok");
-  assert.equal(b.content[0].text, "tabs_context ok");
+  const [a, b] = await Promise.all([client.call("tabs_create_mcp", {}, 1000), client.call("tabs_context_mcp", {}, 1000)]);
+  assert.equal(a.content[0].text, "tabs_create_mcp ok");
+  assert.equal(b.content[0].text, "tabs_context_mcp ok");
   assert.deepEqual(host.received.filter((m) => m.type === "hello"), [{ type: "hello", sessionId: "s1" }]);
   assert.equal(host.received.filter((m) => m.type === "call").every((m) => m.sessionId === "s1"), true);
 });
@@ -138,7 +138,7 @@ test("BridgeClient fails pending calls when the host goes away and reconnects on
   fs.rmSync(socketPath, { force: true });
   const second = await fakeHost(socketPath, (msg, reply) => reply({ type: "result", id: msg.id, content: [], isError: false }));
   t.after(async () => { client.close(); await second.close(); });
-  assert.deepEqual(await client.call("tabs_create", {}, 1000), { content: [], isError: false });
+  assert.deepEqual(await client.call("tabs_create_mcp", {}, 1000), { content: [], isError: false });
   assert.equal(second.received[0].type, "hello");
 });
 
@@ -165,14 +165,14 @@ test("with the Windows transport the client skips directory checks", { skip: pro
   const host = await fakeHost(address, (msg, reply) => reply({ type: "result", id: msg.id, content: [{ type: "text", text: "ok" }], isError: false }));
   const client = new BridgeClient({ address, sessionId: "s", platform: "win32" });
   t.after(async () => { client.close(); await host.close(); });
-  assert.deepEqual(await client.call("tabs_create", {}, 1000), { content: [{ type: "text", text: "ok" }], isError: false });
+  assert.deepEqual(await client.call("tabs_create_mcp", {}, 1000), { content: [{ type: "text", text: "ok" }], isError: false });
 });
 
 test("an address or key that cannot be resolved reads as not connected", async () => {
   const client = new BridgeClient({ address: () => { throw new Error("No valid bridge pipe name in X."); }, sessionId: "s" });
-  await assert.rejects(client.call("tabs_create", {}, 1000), { message: `${NOT_CONNECTED_MESSAGE} (No valid bridge pipe name in X.)` });
+  await assert.rejects(client.call("tabs_create_mcp", {}, 1000), { message: `${NOT_CONNECTED_MESSAGE} (No valid bridge pipe name in X.)` });
   const keyless = new BridgeClient({ address: tempAddress(), key: () => { throw new Error("No valid bridge key in Y."); }, sessionId: "s", platform: "win32" });
-  await assert.rejects(keyless.call("tabs_create", {}, 1000), { message: `${NOT_CONNECTED_MESSAGE} (No valid bridge key in Y.)` });
+  await assert.rejects(keyless.call("tabs_create_mcp", {}, 1000), { message: `${NOT_CONNECTED_MESSAGE} (No valid bridge key in Y.)` });
 });
 
 const KEY = "0f".repeat(32);
@@ -188,8 +188,8 @@ test("on Windows the client completes the key handshake with the native host and
   });
   const client = new BridgeClient({ address, key: () => KEY, sessionId: "s", platform: "win32" });
   t.after(() => { client.close(); host.close(); });
-  assert.deepEqual(await client.call("tabs_create", {}, 1000), { content: [{ type: "text", text: "tabs_create ok" }], isError: false });
-  assert.deepEqual(await client.call("tabs_context", {}, 1000), { content: [{ type: "text", text: "tabs_context ok" }], isError: false });
+  assert.deepEqual(await client.call("tabs_create_mcp", {}, 1000), { content: [{ type: "text", text: "tabs_create_mcp ok" }], isError: false });
+  assert.deepEqual(await client.call("tabs_context_mcp", {}, 1000), { content: [{ type: "text", text: "tabs_context_mcp ok" }], isError: false });
 });
 
 test("on Windows a pipe server that cannot prove it holds the key is refused and never sent a call", async (t) => {
@@ -203,7 +203,7 @@ test("on Windows a pipe server that cannot prove it holds the key is refused and
     const host = await fakeHost(address, () => {}, onHello);
     const client = new BridgeClient({ address, key: KEY, sessionId: "s", platform: "win32" });
     t.after(async () => { client.close(); await host.close(); });
-    await assert.rejects(client.call("tabs_create", {}, 1000), { message: UNVERIFIED }, answer);
+    await assert.rejects(client.call("tabs_create_mcp", {}, 1000), { message: UNVERIFIED }, answer);
     assert.deepEqual(host.received.map((m) => m.type), ["hello"], answer);
     assert.match(host.received[0].nonce, /^[0-9a-f]{64}$/, answer);
   }
@@ -215,7 +215,7 @@ test("on Windows a pipe server that never answers hello is refused once the hand
   const client = new BridgeClient({ address, key: KEY, sessionId: "s", platform: "win32", handshakeTimeoutMs: 100 });
   t.after(async () => { client.close(); await host.close(); });
   const started = Date.now();
-  await assert.rejects(client.call("tabs_create", {}, 3000), { message: UNVERIFIED });
+  await assert.rejects(client.call("tabs_create_mcp", {}, 3000), { message: UNVERIFIED });
   assert.ok(Date.now() - started < 1000);
   assert.deepEqual(host.received.map((m) => m.type), ["hello"]);
 });

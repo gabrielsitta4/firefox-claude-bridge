@@ -1,19 +1,19 @@
-const tabId = { type: "integer", description: "ID of a tab in this session's Firefox window (see tabs_context)." };
+const tabId = { type: "integer", description: "ID of a tab in this session's Firefox window (see tabs_context_mcp)." };
 const point = (description) => ({ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description });
 
 export const TOOLS = [
   {
-    name: "tabs_context",
+    name: "tabs_context_mcp",
     description: "List the tabs in this session's Firefox window. Call this first in every conversation to learn which tab IDs you may use. Each Claude Code session gets its own window, and tabs outside it cannot be controlled. Pass createIfEmpty: true to open the window (with one blank tab) when this session has none yet. Later results end with a \"Tabs changed\" line when tabs open or close in the window.",
     inputSchema: { type: "object", properties: { createIfEmpty: { type: "boolean", description: "Open the session's window with a blank tab if this session has none yet." } } },
   },
   {
-    name: "tabs_create",
+    name: "tabs_create_mcp",
     description: "Open a new blank tab in this session's window and return its tab ID.",
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "tabs_close",
+    name: "tabs_close_mcp",
     description: "Close a tab in this session's window.",
     inputSchema: { type: "object", properties: { tabId }, required: ["tabId"] },
   },
@@ -131,6 +131,19 @@ export const TOOLS = [
     name: "resize_window",
     description: "Resize the Firefox window that contains the tab.",
     inputSchema: { type: "object", properties: { width: { type: "integer", minimum: 100, maximum: 7680 }, height: { type: "integer", minimum: 100, maximum: 4320 }, tabId }, required: ["width", "height", "tabId"] },
+  },
+  {
+    name: "javascript_tool",
+    description: "Run JavaScript in the page's own context, like a page script: it can read and change the DOM, window globals and page variables, call page functions, and fetch with the page's cookies. Returns the value of the last expression, strings as-is and other values as JSON; a returned promise is awaited. Do not use return statements. Top-level await works: the result is then the value of the code when it is a single expression, or undefined for several statements. Runs in the top frame only, for up to 120 seconds; a page whose Content-Security-Policy blocks eval refuses it. Results longer than 100000 characters are truncated.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["javascript_exec"], description: 'Must be "javascript_exec".' },
+        text: { type: "string", description: "JavaScript code to evaluate in the page." },
+        tabId,
+      },
+      required: ["action", "text", "tabId"],
+    },
   },
   {
     name: "file_upload",

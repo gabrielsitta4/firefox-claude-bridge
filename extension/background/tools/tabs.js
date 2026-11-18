@@ -7,21 +7,21 @@ export const withScheme = (url) => (HAS_SCHEME.test(url) ? url : `https://${url}
 
 export function tabTools({ api, sessions }) {
   return {
-    tabs_context: {
+    tabs_context_mcp: {
       tabScoped: false,
       async run({ sessionId, args }) {
         const context = await sessions.context(sessionId, { createIfEmpty: args.createIfEmpty === true });
-        return context ? JSON.stringify(context) : "This session has no window yet. Call tabs_context with createIfEmpty: true to create one.";
+        return context ? JSON.stringify(context) : "This session has no window yet. Call tabs_context_mcp with createIfEmpty: true to create one.";
       },
     },
-    tabs_create: {
+    tabs_create_mcp: {
       tabScoped: false,
       async run({ sessionId }) {
         const tab = await sessions.createTab(sessionId);
         return `Created tab ${tab.id}`;
       },
     },
-    tabs_close: {
+    tabs_close_mcp: {
       tabScoped: true,
       async run({ tab }) {
         await api.tabs.remove(tab.id);

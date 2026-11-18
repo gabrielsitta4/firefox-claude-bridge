@@ -11,7 +11,7 @@ before(async () => { h = await startHarness(); }, { timeout: 180_000 });
 after(async () => { await h?.close(); }, { timeout: 60_000 });
 
 async function openTab(path, origin = h.fixtures.a) {
-  const created = textOf(await h.call("tabs_create"));
+  const created = textOf(await h.call("tabs_create_mcp"));
   const tabId = Number(/Created tab (\d+)/.exec(created)[1]);
   const nav = await h.call("navigate", { tabId, url: `${origin}${path}` });
   assert.equal(nav.isError, false, textOf(nav));
@@ -31,12 +31,12 @@ async function eventually(check, timeoutMs = 5000) {
 }
 
 describe("tabs and navigation", () => {
-  test("tabs_context asks for createIfEmpty before a window exists", async () => {
-    assert.match(textOf(await h.call("tabs_context")), /createIfEmpty: true/);
+  test("tabs_context_mcp asks for createIfEmpty before a window exists", async () => {
+    assert.match(textOf(await h.call("tabs_context_mcp")), /createIfEmpty: true/);
   });
 
-  test("tabs_context with createIfEmpty opens a window holding one tab", async () => {
-    const ctx = JSON.parse(textOf(await h.call("tabs_context", { createIfEmpty: true })));
+  test("tabs_context_mcp with createIfEmpty opens a window holding one tab", async () => {
+    const ctx = JSON.parse(textOf(await h.call("tabs_context_mcp", { createIfEmpty: true })));
     assert.equal(ctx.availableTabs.length, 1);
     assert.ok(Number.isInteger(ctx.windowId));
   });
@@ -59,7 +59,7 @@ describe("tabs and navigation", () => {
     const noWindow = await other.call("navigate", { tabId, url: "about:blank" });
     assert.equal(noWindow.isError, true);
     assert.match(textOf(noWindow), /no window yet/);
-    await other.call("tabs_context", { createIfEmpty: true });
+    await other.call("tabs_context_mcp", { createIfEmpty: true });
     const denied = await other.call("navigate", { tabId, url: "about:blank" });
     assert.equal(denied.isError, true);
     assert.match(textOf(denied), new RegExp(`Tab ${tabId} is not in this session's window`));
@@ -68,8 +68,8 @@ describe("tabs and navigation", () => {
 
   test("closed tabs leave the window and can no longer be used", async () => {
     const tabId = await openTab("/basic.html");
-    await h.call("tabs_close", { tabId });
-    const ctx = JSON.parse(textOf(await h.call("tabs_context")));
+    await h.call("tabs_close_mcp", { tabId });
+    const ctx = JSON.parse(textOf(await h.call("tabs_context_mcp")));
     assert.ok(!ctx.availableTabs.some((t) => t.tabId === tabId));
     const r = await h.call("navigate", { tabId, url: "about:blank" });
     assert.equal(r.isError, true);
@@ -262,7 +262,7 @@ describe("computer", () => {
   test("target=_blank links open in a new tab inside the session's window", async () => {
     const link = /link "Open basic in new tab" \[(ref_\d+)\]/.exec(textOf(await h.call("read_page", { tabId })))[1];
     const opened = Number(/link opened in new tab (\d+)/.exec(textOf(await computer({ action: "left_click", ref: link })))[1]);
-    const ctx = JSON.parse(textOf(await h.call("tabs_context")));
+    const ctx = JSON.parse(textOf(await h.call("tabs_context_mcp")));
     assert.ok(ctx.availableTabs.some((t) => t.tabId === opened));
   });
 
@@ -323,6 +323,36 @@ describe("console and network", () => {
     await eventually(async () => assert.match(textOf(await h.call("read_console_messages", { tabId })), /page loaded/));
     assert.match(textOf(await h.call("read_console_messages", { tabId, clear: true })), /page loaded/);
     assert.match(textOf(await h.call("read_console_messages", { tabId, pattern: "page loaded" })), /No console messages found/);
+  });
+});
+
+describe("javascript_tool", () => {
+  const js = (tabId, text) => h.call("javascript_tool", { tabId, action: "javascript_exec", text });
+
+  test("runs in the page's own world and keeps globals between calls", async () => {
+    const tabId = await openTab("/script.html");
+    assert.equal(textOf(await js(tabId, "typeof window.fixtureWidget.send")), "function");
+    assert.equal(textOf(await js(tabId, "window.fixtureWidget.send(3); document.title")), "Page 3");
+    assert.equal(textOf(await js(tabId, "window.__kept = 42; 'set'")), "set");
+    assert.equal(textOf(await js(tabId, "window.__kept")), "42");
+    assert.equal(textOf(await js(tabId, "[...document.querySelectorAll('li.item')].map((li) => li.textContent)")), '["one","two"]');
+  });
+
+  test("awaits promises, accepts top-level await and fetches from the page", async () => {
+    const tabId = await openTab("/script.html");
+    assert.equal(textOf(await js(tabId, "(async () => (await fetch('/api/ping')).status)()")), "200");
+    assert.equal(textOf(await js(tabId, "await (async () => (await fetch('/api/ping')).json())()")), '{"pong":true}');
+  });
+
+  test("reports thrown errors and a Content-Security-Policy that blocks eval", async () => {
+    const tabId = await openTab("/script.html");
+    const thrown = await js(tabId, "missingName + 1");
+    assert.equal(thrown.isError, true);
+    assert.match(textOf(thrown), /javascript_tool: ReferenceError: missingName is not defined/);
+    const locked = await openTab("/csp.html");
+    const blocked = await js(locked, "1 + 1");
+    assert.equal(blocked.isError, true, textOf(blocked));
+    assert.match(textOf(blocked), /^javascript_tool: /);
   });
 });
 

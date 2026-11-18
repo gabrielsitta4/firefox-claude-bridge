@@ -12,7 +12,7 @@ test("JSON-encoded arrays and numeric strings become the arrays and numbers the 
 });
 
 test("quoted booleans become booleans only where the schema expects a boolean", () => {
-  assert.equal(coerceArgs(schemaOf("tabs_context"), { createIfEmpty: "true" }).createIfEmpty, true);
+  assert.equal(coerceArgs(schemaOf("tabs_context_mcp"), { createIfEmpty: "true" }).createIfEmpty, true);
   assert.equal(coerceArgs(schemaOf("read_console_messages"), { tabId: 1, onlyErrors: "false" }).onlyErrors, false);
   assert.equal(coerceArgs(schemaOf("computer"), { action: "type", tabId: 1, text: "true" }).text, "true");
 });

@@ -94,11 +94,11 @@ test("the owned tab is made active before the tool runs", async () => {
   assert.deepEqual(activatedWhenRun, [5]);
 });
 
-test("tab changes are appended to results except tabs_context, which lists every tab", async () => {
-  const tools = { look: { tabScoped: false, run: async () => "ok" }, tabs_context: { tabScoped: false, run: async () => "{}" } };
+test("tab changes are appended to results except tabs_context_mcp, which lists every tab", async () => {
+  const tools = { look: { tabScoped: false, run: async () => "ok" }, tabs_context_mcp: { tabScoped: false, run: async () => "{}" } };
   const { dispatch, sent } = setup(tools, undefined, { changes: "Tabs changed: closed 3" });
   await dispatch(call("look"));
-  await dispatch(call("tabs_context"));
+  await dispatch(call("tabs_context_mcp"));
   assert.deepEqual(sent[0].content, [{ type: "text", text: "ok" }, { type: "text", text: "Tabs changed: closed 3" }]);
   assert.deepEqual(sent[1].content, [{ type: "text", text: "{}" }]);
 });
