@@ -247,6 +247,7 @@ async function selectBrowser(bridge, { browserId }) {
   const match = (await bridge.browsers.list()).find((b) => b.browserId === browserId);
   if (!match) throw new Error(`select_browser: no connected browser has ID ${browserId}; call list_connected_browsers`);
   bridge.browsers.select(browserId);
+  if (match.address === (await bridge.currentAddress())) return text(`This session already uses ${describeBrowser(match)}.`);
   bridge.close();
   return text(`This session now uses ${describeBrowser(match)}. Its tabs are separate: call tabs_context_mcp to see them.`);
 }

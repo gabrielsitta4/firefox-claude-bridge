@@ -11,7 +11,8 @@
       "data_collection_permissions": { "required": ["websiteContent", "browsingActivity"] }
     }
   },
-  "permissions": ["nativeMessaging", "scripting", "downloads", "tabs", "tabGroups", "sessions", "<all_urls>", "webRequest", "webNavigation", "clipboardWrite"],
+  "permissions": ["nativeMessaging", "scripting", "downloads", "storage", "tabs", "tabGroups", "sessions", "<all_urls>", "webRequest", "webNavigation", "clipboardWrite"],
+  "options_ui": { "page": "options/options.html" },
   "background": { "page": "background/background.html", "persistent": true },
   "content_scripts": [
     {

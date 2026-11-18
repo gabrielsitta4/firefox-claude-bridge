@@ -10,6 +10,7 @@ import { connectNative } from "./native.js";
 import { createPresence } from "./presence.js";
 import { createRecorder } from "./recorder.js";
 import { createSessions } from "./sessions.js";
+import { readSettings } from "./settings.js";
 import { browserTools } from "./tools/browser.js";
 import { logTools } from "./tools/logs.js";
 import { pageTools } from "./tools/page.js";
@@ -21,7 +22,8 @@ const api = browser;
 const content = createContent(api);
 // Zen copies every tab into every normal window, so a window of its own would hold all of the user's tabs.
 // Zen reports its name as "Firefox" and adds a zen field.
-const grouped = api.runtime.getBrowserInfo().then((info) => info.zen != null, () => false);
+const zen = api.runtime.getBrowserInfo().then((info) => info.zen != null, () => false);
+const grouped = async () => (await zen) || (await readSettings(api)).useTabGroup;
 const sessions = createSessions(api, { grouped, onLoaded: (sessionId) => { presence.refreshSession(sessionId).catch(() => {}); } });
 const activity = createActivity({ api, content });
 const capture = createCapture({ api, content });

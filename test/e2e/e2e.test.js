@@ -62,7 +62,7 @@ describe("tabs and navigation", () => {
     await other.call("tabs_context_mcp", { createIfEmpty: true });
     const denied = await other.call("navigate", { tabId, url: "about:blank" });
     assert.equal(denied.isError, true);
-    assert.match(textOf(denied), new RegExp(`Tab ${tabId} is not in this session's window`));
+    assert.match(textOf(denied), new RegExp(`Tab ${tabId} is not in this session's tab group`));
     await other.close();
   });
 
@@ -76,9 +76,11 @@ describe("tabs and navigation", () => {
     assert.match(textOf(r), /Valid tab IDs: \d+/);
   });
 
-  test("resize_window resizes the tab's window", async () => {
+  test("resize_window leaves the user's window alone", async () => {
     const tabId = await openTab("/basic.html");
-    assert.equal(textOf(await h.call("resize_window", { tabId, width: 1280, height: 900 })), "Resized window to 1280x900");
+    const result = await h.call("resize_window", { tabId, width: 1280, height: 900 });
+    assert.equal(result.isError, true);
+    assert.match(textOf(result), /tabs are in the user's own window/);
   });
 });
 
@@ -401,7 +403,7 @@ describe("browser selection", () => {
     assert.equal(browser.current, true);
     assert.match(browser.browserId, /^[0-9a-f-]{36}$/);
     assert.match(textOf(await h.call("switch_browser")), /^Only one browser is connected: Firefox /);
-    assert.match(textOf(await h.call("select_browser", { browserId: browser.browserId })), /now uses Firefox .*call tabs_context_mcp/);
+    assert.match(textOf(await h.call("select_browser", { browserId: browser.browserId })), /^This session already uses Firefox /);
     assert.match(textOf(await h.call("tabs_context_mcp", { createIfEmpty: true })), /availableTabs/);
     const missing = await h.call("select_browser", { browserId: "nope" });
     assert.equal(missing.isError, true);
@@ -420,8 +422,10 @@ describe("file_upload and browser_batch", () => {
   test("upload_image puts a screenshot into a file input and drops it on a drop zone", async () => {
     const tabId = await openTab("/drop.html");
     const shot = textOf(await h.call("computer", { tabId, action: "screenshot" }));
+    assert.match(shot, /Image ID: img_\d+/);
     const imageId = /Image ID: (img_\d+)/.exec(shot)[1];
     const page = textOf(await h.call("read_page", { tabId }));
+    assert.match(page, /button "Attachment" \[ref_\d+\]/);
     const input = /button "Attachment" \[(ref_\d+)\]/.exec(page)[1];
     assert.equal(textOf(await h.call("upload_image", { tabId, imageId, ref: input })), "Put image.jpg into the file input");
     assert.match(textOf(await h.call("upload_image", { tabId, imageId, coordinate: [200, 150], filename: "shot.jpg" })), /^Dropped shot\.jpg on <div>$/);
@@ -461,9 +465,9 @@ describe("session window", () => {
     tabId = await openTab("/session.html");
   });
 
-  test("the session's active tab stays visible", async () => {
-    await eventually(async () => assert.match(await log(), /visibility visible/));
-    assert.doesNotMatch(await log(), /visibility hidden/);
+  test("the session works in a background tab of the user's window without switching the user's tab", async () => {
+    await eventually(async () => assert.match(await log(), /visibility hidden/));
+    assert.doesNotMatch(await log(), /visibility visible/);
   });
 
   test("confirm and prompt are answered automatically and reported", async () => {

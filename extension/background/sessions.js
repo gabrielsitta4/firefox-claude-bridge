@@ -123,7 +123,7 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
 
   async function create(sessionId) {
     const rec = newRecord(sessionId);
-    rec.grouped = await grouped;
+    rec.grouped = await (typeof grouped === "function" ? grouped() : grouped);
     let tabIds;
     if (rec.grouped) {
       const popupOfSession = (windowId) => [...records.values()].some((r) => r.main !== windowId && r.windows.has(windowId));

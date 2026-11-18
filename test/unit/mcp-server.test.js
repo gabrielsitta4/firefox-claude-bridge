@@ -256,6 +256,12 @@ test("select_browser moves the session to that browser and switch_browser cycles
   await assert.rejects(callTool(bridge, "select_browser", { browserId: "nope" }), /no connected browser has ID nope/);
 });
 
+test("selecting the browser already in use keeps the session's connection and tabs", async () => {
+  const { picker } = fakeBrowsers({ "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" } });
+  const bridge = { browsers: picker, currentAddress: async () => "/run/a.sock", close() { throw new Error("must not close"); } };
+  assert.equal((await callTool(bridge, "select_browser", { browserId: "A" })).content[0].text, "This session already uses Firefox 158.0 (A).");
+});
+
 test("with one browser switch_browser only reports it", async () => {
   const { picker } = fakeBrowsers({ "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" } });
   const bridge = { browsers: picker, currentAddress: async () => "/run/a.sock", close() { throw new Error("must not close"); } };

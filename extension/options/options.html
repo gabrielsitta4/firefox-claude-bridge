@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Firefox Claude Bridge</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 16px; color: #15141a; }
+  label { display: flex; gap: 8px; align-items: flex-start; }
+  p { margin: 4px 0 0 24px; color: #5b5b66; }
+</style>
+<label><input id="use-tab-group" type="checkbox"> Work in a tab group of my open window</label>
+<p>Each Claude Code session gets a tab group in the window you are using, and never switches your active tab. When off, each session opens a window of its own. Sessions already running keep their mode.</p>
+<script type="module" src="options.js"></script>
