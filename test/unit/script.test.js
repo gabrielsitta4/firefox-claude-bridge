@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RESULT_LIMIT, evaluateInPage, scriptTools } from "../../extension/background/tools/script.js";
+import { RESULT_LIMIT, SCRIPT_RUN_MS, evaluateInPage, scriptTools } from "../../extension/background/tools/script.js";
 
 test("the last expression comes back as a string, other values as JSON", async () => {
   assert.deepEqual(await evaluateInPage("'a' + 'b'"), { value: "ab" });
@@ -72,4 +72,16 @@ test("code with await before a failing part runs only once", async () => {
   assert.deepEqual(await evaluateInPage("globalThis.__runs++; await (async () => globalThis.__runs)()"), { value: "undefined" });
   assert.equal(globalThis.__runs, 1);
   delete globalThis.__runs;
+});
+
+test("a script that never finishes fails after the time limit", async () => {
+  const api = { scripting: { executeScript: () => new Promise(() => {}) } };
+  await assert.rejects(scriptTools({ api, timeoutMs: 20 }).javascript_tool.run({ tab: { id: 1 }, args: { text: "new Promise(() => {})" } }), /javascript_tool: the script did not finish within 0\.02 s/);
+});
+
+test("the tool description states the extension's time limit, below the host's call timeout", async () => {
+  const { TOOL_BY_NAME } = await import("../../host/src/tools.js");
+  const { SCRIPT_TIMEOUT_MS } = await import("../../host/src/mcp-server.js");
+  assert.match(TOOL_BY_NAME.get("javascript_tool").description, new RegExp(`for up to ${SCRIPT_RUN_MS / 1000} seconds`));
+  assert.ok(SCRIPT_RUN_MS < SCRIPT_TIMEOUT_MS);
 });

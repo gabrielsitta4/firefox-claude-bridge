@@ -82,12 +82,12 @@ test("close closes the session, aborts running calls and reports the tabs that l
   const { sessions } = fakeSessions();
   sessions.close = async () => [{ id: 1 }];
   let reported;
-  const control = createControl({ sessions, onClosed: async (tabs) => { reported = tabs; }, idleAfterMs: 5 });
+  const control = createControl({ sessions, onClosed: async (tabs, sessionId) => { reported = [tabs, sessionId]; }, idleAfterMs: 5 });
   const running = control.run("s", () => new Promise(() => {}));
   await tick();
   await control.close("s");
   await assert.rejects(running, { message: STOPPED_MESSAGE });
-  assert.deepEqual(reported, [{ id: 1 }]);
+  assert.deepEqual(reported, [[{ id: 1 }], "s"]);
 });
 
 function fakeApi() {

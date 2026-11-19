@@ -1,20 +1,20 @@
-const tabId = { type: "integer", description: "ID of a tab in this session's Firefox window (see tabs_context_mcp)." };
+const tabId = { type: "integer", description: "ID of a tab in this session's tab group or window (see tabs_context_mcp)." };
 const point = (description) => ({ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description });
 
 export const TOOLS = [
   {
     name: "tabs_context_mcp",
-    description: "List the tabs in this session's Firefox window. Call this first in every conversation to learn which tab IDs you may use. Each Claude Code session gets its own window, and tabs outside it cannot be controlled. Pass createIfEmpty: true to open the window (with one blank tab) when this session has none yet. Later results end with a \"Tabs changed\" line when tabs open or close in the window.",
-    inputSchema: { type: "object", properties: { createIfEmpty: { type: "boolean", description: "Open the session's window with a blank tab if this session has none yet." } } },
+    description: "List the tabs this session may use. Call this first in every conversation to learn which tab IDs you may use. Each Claude Code session gets its own tab group in the user's Firefox window (or its own window, if the add-on is set to that), and other tabs cannot be controlled. The session's tabs close when the session ends. Pass createIfEmpty: true to start the session (with one blank tab) when it has no tabs yet. Later results end with a \"Tabs changed\" line when the session's tabs open or close.",
+    inputSchema: { type: "object", properties: { createIfEmpty: { type: "boolean", description: "Start the session with one blank tab if it has none yet." } } },
   },
   {
     name: "tabs_create_mcp",
-    description: "Open a new blank tab in this session's window and return its tab ID.",
+    description: "Open a new blank tab in this session's tab group or window and return its tab ID.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "tabs_close_mcp",
-    description: "Close a tab in this session's window.",
+    description: "Close a tab of this session.",
     inputSchema: { type: "object", properties: { tabId }, required: ["tabId"] },
   },
   {
@@ -134,7 +134,7 @@ export const TOOLS = [
   },
   {
     name: "javascript_tool",
-    description: "Run JavaScript in the page's own context, like a page script: it can read and change the DOM, window globals and page variables, call page functions, and fetch with the page's cookies. Returns the value of the last expression, strings as-is and other values as JSON; a returned promise is awaited. Do not use return statements. Top-level await works: the result is then the value of the code when it is a single expression, or undefined for several statements. Runs in the top frame only, for up to 120 seconds; a page whose Content-Security-Policy blocks eval refuses it. Results longer than 100000 characters are truncated.",
+    description: "Run JavaScript in the page's own context, like a page script: it can read and change the DOM, window globals and page variables, call page functions, and fetch with the page's cookies. Returns the value of the last expression, strings as-is and other values as JSON; a returned promise is awaited. Do not use return statements. Top-level await works: the result is then the value of the code when it is a single expression, or undefined for several statements, so wrap those in (async () => { ...; return value })(). Runs in the top frame only, for up to 110 seconds; a page whose Content-Security-Policy blocks eval refuses it. Results longer than 100000 characters are truncated.",
     inputSchema: {
       type: "object",
       properties: {
@@ -188,7 +188,7 @@ export const TOOLS = [
       type: "object",
       properties: {
         action: { type: "string", enum: ["start_recording", "stop_recording", "export", "clear"] },
-        tabId: { ...tabId, description: "A tab in this session's window; the recording belongs to the session, not the tab." },
+        tabId: { ...tabId, description: "A tab of this session; the recording belongs to the session, not the tab." },
         download: { type: "boolean", description: "export: save the GIF through Firefox's downloads." },
         coordinate: point("export: [x, y] in screenshot pixels of a drop target that should receive the GIF."),
         filename: { type: "string", description: 'export: file name. Default "recording-<timestamp>.gif".' },

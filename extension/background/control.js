@@ -77,7 +77,7 @@ export function createControl({ sessions, onChange = async () => {}, onClosed = 
       idleTimers.delete(sessionId);
       running.delete(sessionId);
       stopped.delete(sessionId);
-      await onClosed(tabs);
+      await onClosed(tabs, sessionId);
     },
   };
 }

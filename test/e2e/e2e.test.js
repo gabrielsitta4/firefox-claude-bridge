@@ -66,6 +66,18 @@ describe("tabs and navigation", () => {
     await other.close();
   });
 
+  test("a session's tabs close when the session ends", async () => {
+    const other = await h.connect();
+    const ctx = JSON.parse(textOf(await other.call("tabs_context_mcp", { createIfEmpty: true })));
+    await other.call("navigate", { tabId: ctx.availableTabs[0].tabId, url: `${h.fixtures.a}/basic.html?ending-session` });
+    assert.ok(await h.bidi.contextOf("/basic.html?ending-session"));
+    await other.close();
+    const urls = async () => (await h.bidi.send("browsingContext.getTree", {})).contexts.map((c) => c.url);
+    const deadline = Date.now() + 10_000;
+    while ((await urls()).some((u) => u.includes("ending-session")) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
+    assert.ok(!(await urls()).some((u) => u.includes("ending-session")), "the ended session's tab is still open");
+  });
+
   test("closed tabs leave the window and can no longer be used", async () => {
     const tabId = await openTab("/basic.html");
     await h.call("tabs_close_mcp", { tabId });

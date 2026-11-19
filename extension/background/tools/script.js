@@ -1,13 +1,22 @@
 export const RESULT_LIMIT = 100_000;
+export const SCRIPT_RUN_MS = 110_000;
 
-export function scriptTools({ api }) {
+function withinLimit(promise, timeoutMs) {
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`javascript_tool: the script did not finish within ${timeoutMs / 1000} s. It may still be running in the page; keep its result in a global and read it in a later call.`)), timeoutMs);
+  });
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+}
+
+export function scriptTools({ api, timeoutMs = SCRIPT_RUN_MS }) {
   return {
     javascript_tool: {
       tabScoped: true,
       async run({ tab, args }) {
         if (args.action !== undefined && args.action !== "javascript_exec") throw new Error('javascript_tool: action must be "javascript_exec"');
         if (typeof args.text !== "string" || !args.text.trim()) throw new Error("javascript_tool: text is required");
-        const [injection] = await api.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, world: "MAIN", func: evaluateInPage, args: [args.text] });
+        const [injection] = await withinLimit(api.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, world: "MAIN", func: evaluateInPage, args: [args.text] }), timeoutMs);
         const outcome = injection?.result;
         if (!outcome) throw new Error(`javascript_tool: ${injection?.error?.message ?? "the page returned no result"}`);
         if (outcome.error !== undefined) throw new Error(`javascript_tool: ${outcome.error}`);

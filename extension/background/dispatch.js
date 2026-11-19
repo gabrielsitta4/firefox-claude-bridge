@@ -3,12 +3,18 @@ import { STOPPED_MESSAGE } from "./control.js";
 export function createDispatcher({ tools, sessions, activity, control, dialogs, send, recorder = null }) {
   const tabQueues = new Map();
 
-  function enqueue(tabId, fn) {
+  function enqueue(tabId, signal, fn) {
     const previous = tabQueues.get(tabId) ?? Promise.resolve();
     const run = previous.then(fn, fn);
-    const settled = run.catch(() => {});
+    let release;
+    const stopped = new Promise((resolve) => { release = resolve; });
+    signal.addEventListener("abort", release, { once: true });
+    const settled = Promise.race([run.catch(() => {}), stopped]);
     tabQueues.set(tabId, settled);
-    settled.then(() => { if (tabQueues.get(tabId) === settled) tabQueues.delete(tabId); });
+    settled.then(() => {
+      signal.removeEventListener("abort", release);
+      if (tabQueues.get(tabId) === settled) tabQueues.delete(tabId);
+    });
     return run;
   }
 
@@ -19,7 +25,7 @@ export function createDispatcher({ tools, sessions, activity, control, dialogs, 
       if (!def.tabScoped) return def.run({ sessionId, args, signal });
       const tabId = typeof args.tabId === "string" && /^\d+$/.test(args.tabId) ? Number(args.tabId) : args.tabId;
       if (!Number.isInteger(tabId)) throw new Error(`${tool}: tabId must be an integer`);
-      return enqueue(tabId, async () => {
+      return enqueue(tabId, signal, async () => {
         if (signal.aborted) throw new Error(STOPPED_MESSAGE);
         const tab = await sessions.ownedTab(sessionId, tabId);
         await sessions.activate(tab);

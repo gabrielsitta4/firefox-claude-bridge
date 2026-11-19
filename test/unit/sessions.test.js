@@ -628,14 +628,25 @@ describe("grouped sessions", () => {
     assert.equal(await sessions.sharesUserWindow(mine), false);
   });
 
-  test("close ungroups the session's tabs, keeps them open and clears its value", async () => {
-    const { sessions, tabs, values, windows, user } = setup();
+  test("close closes the session's tabs and popups, keeps the user's tabs and clears its value", async () => {
+    const { sessions, tabs, values, windows, addTab, addWindow, user, mine } = setup();
     const own = (await sessions.context(ID, { createIfEmpty: true })).availableTabs[0].tabId;
+    const popupWindow = addWindow({ type: "popup" });
+    await sessions.adoptOpened(addTab({ windowId: popupWindow, url: "https://login.test/", openerTabId: own }));
     const left = await sessions.close(ID);
-    assert.deepEqual(left.map((t) => t.id), [own]);
-    assert.equal(tabs.get(own).groupId, -1);
+    assert.deepEqual(left, []);
+    assert.deepEqual([...tabs.keys()], [mine.id]);
     assert.equal(values.size, 0);
     assert.equal(windows.get(user).titlePreface, "");
     assert.equal(await sessions.context(ID), null);
+  });
+
+  test("close leaves a blank tab when the session's tabs are the last ones in the user's window", async () => {
+    const { sessions, tabs, user, mine } = setup();
+    const own = (await sessions.context(ID, { createIfEmpty: true })).availableTabs[0].tabId;
+    tabs.delete(mine.id);
+    await sessions.close(ID);
+    assert.deepEqual([...tabs.values()].map((t) => [t.windowId, t.url]), [[user, "about:blank"]]);
+    assert.equal(tabs.has(own), false);
   });
 });

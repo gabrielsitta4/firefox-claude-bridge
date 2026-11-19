@@ -238,7 +238,7 @@ test("the picker lists each live browser, reports one that does not answer, and 
   assert.deepEqual(await picker.list(), [{ browserId: "B", name: "Firefox", version: "158.0", address: "/run/b.sock" }, { address: "/run/c.sock", error: "timed out" }]);
   assert.equal(await picker.address(), "/run/b.sock");
   picker.select("Z");
-  await assert.rejects(picker.address(), /the selected browser Z is not connected/);
+  await assert.rejects(picker.address(), /the browser Z this session uses is not connected/);
 });
 
 test("select_browser moves the session to that browser and switch_browser cycles through the connected ones", async () => {
@@ -266,6 +266,26 @@ test("with one browser switch_browser only reports it", async () => {
   const { picker } = fakeBrowsers({ "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" } });
   const bridge = { browsers: picker, currentAddress: async () => "/run/a.sock", close() { throw new Error("must not close"); } };
   assert.equal((await callTool(bridge, "switch_browser", {})).content[0].text, "Only one browser is connected: Firefox 158.0 (A).");
+});
+
+test("a session stays on the browser it first used when that browser goes away", async () => {
+  const live = { "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" }, "/run/b.sock": { browserId: "B", name: "Firefox", version: "158.0" } };
+  const { picker } = fakeBrowsers(live);
+  assert.equal(await picker.address(), "/run/a.sock");
+  delete live["/run/a.sock"];
+  await assert.rejects(picker.address(), /browser A this session uses is not connected/);
+});
+
+test("after the selected browser closes the session can list the others and switch to the one left", async () => {
+  const live = { "/run/a.sock": { browserId: "A", name: "Firefox", version: "158.0" }, "/run/b.sock": { browserId: "B", name: "Firefox", version: "158.0" } };
+  const { picker } = fakeBrowsers(live);
+  const bridge = new BridgeClient({ address: () => picker.address(), sessionId: "s1", browsers: picker });
+  picker.select("B");
+  delete live["/run/b.sock"];
+  const listed = JSON.parse((await callTool(bridge, "list_connected_browsers", {})).content[0].text);
+  assert.deepEqual(listed.map((b) => [b.browserId, b.current]), [["A", false]]);
+  assert.match((await callTool(bridge, "switch_browser", {})).content[0].text, /now uses Firefox 158\.0 \(A\)/);
+  assert.equal(await picker.address(), "/run/a.sock");
 });
 
 test("a call made while Firefox restarts waits for the native host to come back", async (t) => {

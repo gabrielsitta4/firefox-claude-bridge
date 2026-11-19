@@ -280,8 +280,11 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
       for (const windowId of rec.windows) await api.sessions.removeWindowValue(windowId, keyOf(rec, windowId)).catch(() => {});
       records.delete(sessionId);
       if (rec.grouped) {
-        const inGroup = tabs.filter((t) => t.windowId === rec.main).map((t) => t.id);
-        if (inGroup.length) await groupCall(() => api.tabs.ungroup(inGroup)).catch(() => {});
+        const inMain = tabs.filter((t) => t.windowId === rec.main).length;
+        const windowTabs = await api.tabs.query({ windowId: rec.main }).catch(() => []);
+        if (inMain && inMain === windowTabs.length) await api.tabs.create({ windowId: rec.main, url: "about:blank", active: true }).catch(() => {});
+        await api.tabs.remove(tabs.map((t) => t.id)).catch(() => {});
+        return [];
       } else {
         await api.windows.update(rec.main, { titlePreface: "" }).catch(() => {});
         if (rec.groupId != null) await groupCall(() => api.tabGroups.update(rec.groupId, { title: "" })).catch(() => {});

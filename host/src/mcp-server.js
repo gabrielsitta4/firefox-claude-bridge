@@ -55,7 +55,7 @@ export class BridgeClient {
   }
 
   async currentAddress() {
-    return this.#socket ? this.#connectedAddress : this.#address();
+    return this.#socket ? this.#connectedAddress : null;
   }
 
   async call(tool, args, timeoutMs) {
@@ -221,10 +221,16 @@ export function createBrowserPicker({ addresses = () => bridgeAddresses(), key =
   }
 
   async function address() {
+    const browsers = await list();
     if (selected) {
-      const match = (await list()).find((b) => b.browserId === selected);
-      if (!match) throw new Error(`the selected browser ${selected} is not connected; call list_connected_browsers`);
+      const match = browsers.find((b) => b.browserId === selected);
+      if (!match) throw new Error(`the browser ${selected} this session uses is not connected; call list_connected_browsers`);
       return match.address;
+    }
+    const first = browsers.find((b) => b.browserId);
+    if (first) {
+      selected = first.browserId;
+      return first.address;
     }
     for (const candidate of addresses()) if (await probe(candidate)) return candidate;
     return addresses()[0];
@@ -255,9 +261,10 @@ async function selectBrowser(bridge, { browserId }) {
 async function switchBrowser(bridge) {
   const browsers = (await bridge.browsers.list()).filter((b) => b.browserId);
   if (!browsers.length) return text("No Firefox with the add-on is connected.");
-  if (browsers.length === 1) return text(`Only one browser is connected: ${describeBrowser(browsers[0])}.`);
   const current = await bridge.currentAddress();
-  const next = browsers[(browsers.findIndex((b) => b.address === current) + 1) % browsers.length];
+  const at = browsers.findIndex((b) => b.address === current);
+  if (browsers.length === 1 && at === 0) return text(`Only one browser is connected: ${describeBrowser(browsers[0])}.`);
+  const next = browsers[(at + 1) % browsers.length];
   return selectBrowser(bridge, { browserId: next.browserId });
 }
 

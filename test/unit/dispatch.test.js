@@ -130,6 +130,31 @@ test("Stop rejects the running and queued calls of the session with one result e
   assert.equal(later.content[0].text, STOPPED_MESSAGE);
 });
 
+test("after Stop and Resume a tab runs new calls even when a stopped call never finishes", async () => {
+  const stopped = new Set();
+  const sessions = {
+    ownedTab: async (_s, tabId) => ({ id: tabId, active: true }),
+    activate: async () => {},
+    tabChanges: async () => "",
+    close: async () => {},
+    isStopped: async (id) => stopped.has(id),
+    setStopped: async (id, value) => { if (value) stopped.add(id); else stopped.delete(id); },
+    setStatus: async () => {},
+  };
+  const control = createControl({ sessions, idleAfterMs: 5 });
+  const tools = { hang: { tabScoped: true, run: () => new Promise(() => {}) }, look: { tabScoped: true, run: async () => "ok" } };
+  const sent = [];
+  const dispatch = createDispatcher({ tools, sessions, activity: { start() {}, end() {} }, control, dialogs: { take: () => [] }, send: (m) => sent.push(m) });
+  const hung = dispatch(call("hang", { tabId: 1 }, "1:1"));
+  await new Promise((resolve) => setImmediate(resolve));
+  await control.stop("s");
+  await hung;
+  await control.resume("s");
+  const next = dispatch(call("look", { tabId: 1 }, "1:2"));
+  const result = await Promise.race([next.then(() => sent.at(-1).content[0].text), new Promise((resolve) => setTimeout(() => resolve("still queued"), 100))]);
+  assert.equal(result, "ok");
+});
+
 test("a call that Stop rejected leaves its dialog reports for the next call", async () => {
   const stopped = new Set();
   const sessions = {

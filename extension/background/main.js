@@ -28,11 +28,19 @@ const sessions = createSessions(api, { grouped, onLoaded: (sessionId) => { prese
 const activity = createActivity({ api, content });
 const capture = createCapture({ api, content });
 const presence = createPresence({ api, content, sessions });
-const control = createControl({ sessions, onChange: (sessionId) => presence.refreshSession(sessionId), onClosed: (tabs) => presence.refreshTabs(tabs) });
 const store = createLogStore();
 const dialogs = createDialogLog();
 const images = createImageStore();
 const recorder = createRecorder({ capture });
+const control = createControl({
+  sessions,
+  onChange: (sessionId) => presence.refreshSession(sessionId),
+  onClosed: (tabs, sessionId) => {
+    images.clear(sessionId);
+    recorder.clear(sessionId);
+    return presence.refreshTabs(tabs);
+  },
+});
 installLogListeners(api, store);
 presence.install();
 
