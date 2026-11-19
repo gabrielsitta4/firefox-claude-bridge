@@ -100,8 +100,8 @@ test("createIfEmpty opens one unfocused window with a blank tab, labelled and re
   const ctx = await sessions.context(ID, { createIfEmpty: true });
   assert.deepEqual(ctx, { availableTabs: [{ tabId: 1, title: "", url: "about:blank" }], windowId: 10 });
   assert.equal(windows.get(10).focused, false);
-  assert.equal(windows.get(10).titlePreface, "Claude · abcd — ");
-  assert.deepEqual([...groups.values()].map((g) => [g.title, g.color]), [["Claude · abcd", "orange"]]);
+  assert.equal(windows.get(10).titlePreface, "Claude — ");
+  assert.deepEqual([...groups.values()].map((g) => [g.title, g.color]), [["Claude", "orange"]]);
   assert.deepEqual(values.get("10:claudeSession"), { sessionId: ID, role: "main", stopped: false, groupId: 100 });
   assert.equal((await sessions.context(ID, { createIfEmpty: true })).availableTabs.length, 1);
   assert.equal(windows.size, 1);
@@ -163,7 +163,7 @@ test("sessions work when tab groups are disabled", async () => {
   const { api, windows } = fakeApi({ groups: false });
   const sessions = createSessions(api);
   const ctx = await sessions.context(ID, { createIfEmpty: true });
-  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude · abcd — ");
+  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude — ");
   const tab = await sessions.createTab(ID);
   assert.equal((await sessions.ownedTab(ID, tab.id)).id, tab.id);
 });
@@ -271,15 +271,15 @@ test("status and stop state change the label, and a stopped session keeps the st
   const ctx = await sessions.context(ID, { createIfEmpty: true });
   const group = () => [...groups.values()][0].title;
   await sessions.setStatus(ID, "busy");
-  assert.equal(group(), "Claude · abcd · working");
-  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude · abcd · working — ");
+  assert.equal(group(), "Claude 🔍");
+  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude 🔍 — ");
   await sessions.setStopped(ID, true);
-  assert.equal(group(), "Claude · abcd · stopped");
+  assert.equal(group(), "Claude · stopped");
   assert.equal(values.get(`${ctx.windowId}:claudeSession`).stopped, true);
   await sessions.setStatus(ID, "idle");
-  assert.equal(group(), "Claude · abcd · stopped");
+  assert.equal(group(), "Claude · stopped");
   await sessions.setStopped(ID, false);
-  assert.equal(group(), "Claude · abcd");
+  assert.equal(group(), "Claude ✔");
 });
 
 test("tab changes since the last report are described once", async () => {
@@ -336,7 +336,7 @@ test("a failing window value save does not leave the session half-built", async 
   api.sessions.setWindowValue = async () => { throw new Error("nope"); };
   const sessions = createSessions(api);
   const ctx = await sessions.context(ID, { createIfEmpty: true });
-  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude · abcd — ");
+  assert.equal(windows.get(ctx.windowId).titlePreface, "Claude — ");
 });
 
 test("closing the main window also clears the popup windows' values", async () => {
@@ -508,7 +508,7 @@ describe("grouped sessions", () => {
     assert.equal(tab.active, false);
     assert.equal(tabs.get(mine.id).active, true);
     assert.equal(tabs.get(mine.id).groupId, -1);
-    assert.deepEqual([...groups.values()].map((g) => g.title), ["Claude · abcd"]);
+    assert.deepEqual([...groups.values()].map((g) => g.title), ["Claude"]);
     assert.equal(windows.size, 1);
     assert.equal(windows.get(user).titlePreface, "");
     assert.deepEqual(values.get(`${user}:claudeSession:${ID}`), { sessionId: ID, role: "main", stopped: false, groupId: 100 });
@@ -550,7 +550,7 @@ describe("grouped sessions", () => {
     groups.clear();
     const tab = await sessions.createTab(ID);
     assert.equal((await sessions.ownedTab(ID, tab.id)).id, tab.id);
-    assert.deepEqual([...groups.values()].map((g) => g.title), ["Claude · abcd"]);
+    assert.deepEqual([...groups.values()].map((g) => g.title), ["Claude"]);
   });
 
   test("without tab groups no session starts and no tab is left behind", async () => {
@@ -598,13 +598,31 @@ describe("grouped sessions", () => {
     await sessions.context(twin, { createIfEmpty: true });
     const [first, second] = [...groups.keys()];
     // The twin's group comes first in the window, under the same short name.
-    groups.set(first, { ...groups.get(first), title: "Claude · abcd" });
-    groups.set(second, { ...groups.get(second), title: "Claude · abcd" });
+    groups.set(first, { ...groups.get(first), title: "Claude" });
+    groups.set(second, { ...groups.get(second), title: "Claude" });
     const reordered = new Map([[second, groups.get(second)], [first, groups.get(first)]]);
     groups.clear();
     for (const [id, g] of reordered) groups.set(id, g);
     const ctx = await createSessions(api).context(ID);
     assert.deepEqual([ctx.windowId, ctx.availableTabs.map((t) => t.tabId)], [user, [own]]);
+  });
+
+  test("a reloaded background whose saved group ID is gone takes the only Claude group in the window", async () => {
+    const { api, sessions, groups, values, user } = setup();
+    const own = (await sessions.context(ID, { createIfEmpty: true })).availableTabs[0].tabId;
+    values.get(`${user}:claudeSession:${ID}`).groupId = 999;
+    await sessions.setStatus(ID, "busy");
+    const ctx = await createSessions(api).context(ID);
+    assert.deepEqual(ctx.availableTabs.map((t) => t.tabId), [own]);
+    assert.equal(groups.size, 1);
+  });
+
+  test("a reloaded background whose saved group ID is gone takes no group when two Claude groups share the window", async () => {
+    const { api, sessions, values, user } = setup();
+    await sessions.context(ID, { createIfEmpty: true });
+    await sessions.context(OTHER, { createIfEmpty: true });
+    values.get(`${user}:claudeSession:${ID}`).groupId = 999;
+    assert.equal(await createSessions(api).context(ID).then((ctx) => ctx.availableTabs.length), 0);
   });
 
   test("a new session never starts inside another session's popup window", async () => {

@@ -1,6 +1,7 @@
 const COLORS = ["orange", "blue", "green", "purple", "cyan", "pink", "yellow", "red"];
 const KEY = "claudeSession";
-const STATUS_SUFFIX = { new: "", busy: " · working", idle: "" };
+const LABEL = "Claude";
+const STATUS_SUFFIX = { new: "", busy: " 🔍", idle: " ✔" };
 export const NO_SESSION_MESSAGE = "This session has no window yet. Call tabs_context_mcp with createIfEmpty: true first.";
 export const NEEDS_GROUPS_MESSAGE = "Claude sessions in this browser need tab groups. Set browser.tabs.groups.enabled to true in about:config.";
 
@@ -12,8 +13,7 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
   let opening = Promise.resolve();
   let nextColor = 0;
 
-  const tagOf = (sessionId) => `Claude · ${sessionId.slice(0, 4)}`;
-  const labelOf = (rec) => `${tagOf(rec.id)}${rec.stopped ? " · stopped" : STATUS_SUFFIX[rec.status]}`;
+  const labelOf = (rec) => `${LABEL}${rec.stopped ? " · stopped" : STATUS_SUFFIX[rec.status]}`;
 
   // Firefox may leave the tab group APIs undefined instead of rejecting when groups are disabled.
   const groupCall = (fn) => Promise.resolve().then(fn);
@@ -81,8 +81,8 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
     }
     if (rec.main == null) return null;
     const groups = await groupCall(() => api.tabGroups.query({ windowId: rec.main })).catch(() => []);
-    // The title only holds part of the session ID, so the saved group ID comes first.
-    const group = groups.find((g) => g.id === savedGroupId) ?? groups.find((g) => g.title === tagOf(sessionId) || g.title?.startsWith(`${tagOf(sessionId)} · `));
+    const labelled = groups.filter((g) => g.title === LABEL || g.title?.startsWith(`${LABEL} `));
+    const group = groups.find((g) => g.id === savedGroupId) ?? (labelled.length === 1 ? labelled[0] : null);
     rec.groupId = group?.id ?? null;
     rec.color = group?.color ?? null;
     return rec;

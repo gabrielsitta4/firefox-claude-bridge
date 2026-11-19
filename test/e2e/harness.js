@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { bridgeAddress, nativeManifestPath } from "../../host/src/paths.js";
+import { bridgeAddresses, nativeManifestPath } from "../../host/src/paths.js";
 import { startFixtures } from "./fixtures.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -182,8 +182,12 @@ async function stopWebExt(webExt, graceMs) {
 export async function startHarness() {
   if (!FIREFOX) throw new Error("Set FIREFOX_BIN to your Firefox Developer Edition binary.");
   if (!fs.existsSync(nativeManifestPath())) throw new Error("Native host manifest missing. Run `npm run install-host` first.");
-  const address = bridgeAddress();
-  if (await isLive(address)) throw new Error(`${address} is already served. Quit Firefox Developer Edition before running e2e.`);
+  const liveAddresses = async () => (await Promise.all(bridgeAddresses().map(async (a) => ((await isLive(a)) ? a : null)))).filter(Boolean);
+  const userAddresses = await liveAddresses();
+  if (userAddresses.length === bridgeAddresses().length) throw new Error("Every bridge address is in use; close a Firefox before running e2e.");
+  const userBrowsers = new Set();
+  let address = null;
+  let testBrowserId = null;
   const fixtures = await startFixtures();
   // Without these, downloads land in the user's Downloads folder.
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), "firefox-claude-bridge-e2e-downloads-"));
@@ -213,12 +217,24 @@ export async function startHarness() {
     await stopWebExt(webExt, bidi ? 10_000 : 0);
     await fixtures.close();
     fs.rmSync(downloads, { recursive: true, force: true });
-    await waitFor(async () => !(await isLive(address)), 10_000, () => `${address} is still served after Firefox quit`);
+    if (address) await waitFor(async () => !(await isLive(address)), 10_000, () => `${address} is still served after Firefox quit`);
   };
-  const connect = async () => {
+  const connectRaw = async () => {
     const client = new Client({ name: "e2e", version: "0.0.0" });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(ROOT, "host/src/cli.js"), "mcp"] }));
     clients.push(client);
+    return client;
+  };
+  const browserIdsOf = async (client) => {
+    const result = await client.callTool({ name: "list_connected_browsers", arguments: {} });
+    const text = result.content[0].text;
+    return text.startsWith("[") ? JSON.parse(text).map((b) => b.browserId).filter(Boolean) : [];
+  };
+  // The user's own Firefox may run the installed add-on next to the test one, so every client is pinned to the test browser.
+  const connect = async () => {
+    const client = await connectRaw();
+    const selected = await client.callTool({ name: "select_browser", arguments: { browserId: testBrowserId } });
+    if (selected.isError) throw new Error(`Could not select the test browser: ${selected.content[0].text}`);
     return {
       call: (name, args = {}) => client.callTool({ name, arguments: args }, undefined, { timeout: 120_000 }),
       close: () => client.close(),
@@ -227,7 +243,21 @@ export async function startHarness() {
 
   let main;
   try {
-    await waitFor(() => isLive(address), 90_000, () => `The extension never connected. web-ext output:\n${output}`);
+    if (userAddresses.length) {
+      const probe = await connectRaw();
+      for (const id of await browserIdsOf(probe)) userBrowsers.add(id);
+      await probe.close();
+    }
+    await waitFor(async () => {
+      address = (await liveAddresses()).find((a) => !userAddresses.includes(a)) ?? null;
+      return address !== null;
+    }, 90_000, () => `The extension never connected. web-ext output:\n${output}`);
+    const lister = await connectRaw();
+    await waitFor(async () => {
+      testBrowserId = (await browserIdsOf(lister)).find((id) => !userBrowsers.has(id)) ?? null;
+      return testBrowserId !== null;
+    }, 10_000, () => "The test browser never answered browser_info");
+    await lister.close();
     bidi = await connectBidi(bidiPort);
     main = await connect();
   } catch (err) {
@@ -235,5 +265,5 @@ export async function startHarness() {
     throw err;
   }
 
-  return { fixtures, downloads, bidi, connect, call: main.call, close };
+  return { fixtures, downloads, bidi, connect, call: main.call, close, testBrowserId };
 }

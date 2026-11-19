@@ -410,11 +410,12 @@ describe("gif_creator", () => {
 
 describe("browser selection", () => {
   test("lists the connected Firefox, selects it by ID and reports when there is nothing to switch to", async () => {
-    const [browser] = JSON.parse(textOf(await h.call("list_connected_browsers")));
+    const browsers = JSON.parse(textOf(await h.call("list_connected_browsers")));
+    const browser = browsers.find((b) => b.browserId === h.testBrowserId);
     assert.equal(browser.name, "Firefox");
     assert.equal(browser.current, true);
     assert.match(browser.browserId, /^[0-9a-f-]{36}$/);
-    assert.match(textOf(await h.call("switch_browser")), /^Only one browser is connected: Firefox /);
+    if (browsers.length === 1) assert.match(textOf(await h.call("switch_browser")), /^Only one browser is connected: Firefox /);
     assert.match(textOf(await h.call("select_browser", { browserId: browser.browserId })), /^This session already uses Firefox /);
     assert.match(textOf(await h.call("tabs_context_mcp", { createIfEmpty: true })), /availableTabs/);
     const missing = await h.call("select_browser", { browserId: "nope" });
