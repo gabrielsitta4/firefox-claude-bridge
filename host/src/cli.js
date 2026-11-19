@@ -31,7 +31,7 @@ export function formatInstall({ appDir, manifestPath, claudeStatus, claudeError,
     failed: `Claude Code: registering the "firefox" MCP server failed (${claudeError}). Register it with:\n  ${claudeCommand}`,
   }[claudeStatus];
   return [
-    `Installed Firefox Claude Bridge ${PACKAGE_VERSION}`,
+    `Installed Claude Bridge for Firefox ${PACKAGE_VERSION}`,
     `  App directory:     ${appDir}`,
     `  Native messaging:  ${manifestPath}`,
     ...warnings.map((warning) => `Warning: ${warning}`),
@@ -46,7 +46,7 @@ export function formatInstall({ appDir, manifestPath, claudeStatus, claudeError,
 }
 
 export function formatUninstall({ removed, failed }) {
-  if (!removed.length && !failed.length) return "Nothing to remove: Firefox Claude Bridge is not installed.";
+  if (!removed.length && !failed.length) return "Nothing to remove: Claude Bridge for Firefox is not installed.";
   return [
     ...(removed.length ? ["Removed:", ...removed.map((item) => `  ${item}`)] : []),
     ...(failed.length ? ["Could not remove:", ...failed.map(({ path, error }) => `  ${path}: ${error}`), "Close Firefox and run uninstall again."] : []),

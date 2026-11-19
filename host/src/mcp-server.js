@@ -18,7 +18,7 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PROBE_TIMEOUT_MS = 5_000;
 export const RECONNECT_WAIT_MS = 10_000;
 const RECONNECT_POLL_MS = 250;
-export const NOT_CONNECTED_MESSAGE = "Firefox extension not connected — is Firefox running with the Firefox Claude Bridge add-on installed, and has `npm run install-host` been run?";
+export const NOT_CONNECTED_MESSAGE = "Firefox extension not connected — is Firefox running with the Claude Bridge for Firefox add-on installed, and has `npm run install-host` been run?";
 const UNVERIFIED_HOST_MESSAGE = "The process serving the bridge pipe could not prove that it holds the key in pipe-key, so another program may be using the pipe name.";
 
 const MIME_TYPES = {

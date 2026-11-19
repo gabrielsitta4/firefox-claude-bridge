@@ -123,7 +123,7 @@ export async function install({ homeDir = os.homedir(), platform = process.platf
   }
 
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
-  const manifest = { name: HOST_NAME, description: "Firefox Claude Bridge", path: wrapperPath, type: "stdio", allowed_extensions: [EXTENSION_ID] };
+  const manifest = { name: HOST_NAME, description: "Claude Bridge for Firefox", path: wrapperPath, type: "stdio", allowed_extensions: [EXTENSION_ID] };
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   if (platform === "win32") await run("reg", ["add", REGISTRY_KEY, "/ve", "/t", "REG_SZ", "/d", manifestPath, "/f"]);
 

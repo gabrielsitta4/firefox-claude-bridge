@@ -91,7 +91,7 @@ test("install from a clone packs it, installs the tarball into the app directory
   assert.equal(result.manifestPath, path.join(home, "Library/Application Support/Mozilla/NativeMessagingHosts/firefox_claude_bridge.json"));
   assert.deepEqual(JSON.parse(fs.readFileSync(result.manifestPath, "utf8")), {
     name: "firefox_claude_bridge",
-    description: "Firefox Claude Bridge",
+    description: "Claude Bridge for Firefox",
     path: result.wrapperPath,
     type: "stdio",
     allowed_extensions: [ADDON_ID],

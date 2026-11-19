@@ -30,7 +30,7 @@ test("--version prints the package version and unknown commands print the usage 
 test("the install summary says what happened with Claude Code and shows the config for other clients", () => {
   const base = { appDir: "/app", manifestPath: "/m.json", warnings: [], claudeCommand: 'claude mcp add --scope user open-claude-in-firefox -- "/node" "/app/cli.js" mcp', mcpConfig: { mcpServers: { firefox: { command: "/node", args: ["/app/cli.js", "mcp"] } } } };
   const registered = formatInstall({ ...base, claudeStatus: "registered" });
-  assert.match(registered, /^Installed Firefox Claude Bridge \d+\.\d+\.\d+\n/);
+  assert.match(registered, /^Installed Claude Bridge for Firefox \d+\.\d+\.\d+\n/);
   assert.match(registered, /App directory: {5}\/app\n/);
   assert.match(registered, /Native messaging: {2}\/m\.json\n/);
   assert.match(registered, /Claude Code: registered the "firefox" MCP server\./);
@@ -52,7 +52,7 @@ test("the install summary prints warnings right after the native messaging line"
 
 test("the uninstall summary lists what was removed", () => {
   assert.equal(formatUninstall({ removed: ["a", "b"], failed: [] }), "Removed:\n  a\n  b");
-  assert.equal(formatUninstall({ removed: [], failed: [] }), "Nothing to remove: Firefox Claude Bridge is not installed.");
+  assert.equal(formatUninstall({ removed: [], failed: [] }), "Nothing to remove: Claude Bridge for Firefox is not installed.");
 });
 
 test("the uninstall summary lists what could not be removed", () => {
