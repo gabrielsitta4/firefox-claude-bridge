@@ -1,11 +1,23 @@
 import { targetSize, toCssPoint } from "./geometry.js";
 
 const MAX_BASE64 = 1_398_100;
+export const SIZE_WAIT_MS = 2000;
+const SIZE_POLL_MS = 50;
 const clampScale = (scale) => Math.min(1, Math.max(0.1, Number(scale) || 1));
 const base64Of = (dataUrl) => dataUrl.slice(dataUrl.indexOf(",") + 1);
 
-export function createCapture({ api, content }) {
+export function createCapture({ api, content, sizeWaitMs = SIZE_WAIT_MS }) {
   const frames = new Map();
+
+  async function sizedViewport(tabId) {
+    const deadline = Date.now() + sizeWaitMs;
+    for (;;) {
+      const vp = await content.call(tabId, 0, "input.viewport");
+      if (vp.width > 0 && vp.height > 0) return vp;
+      if (Date.now() >= deadline) throw new Error(`Tab ${tabId} has no size yet; try the screenshot again.`);
+      await new Promise((resolve) => setTimeout(resolve, SIZE_POLL_MS));
+    }
+  }
 
   async function withIndicatorHidden(tabId, fn) {
     await content.call(tabId, 0, "indicator.suspend").catch(() => {});
@@ -24,7 +36,7 @@ export function createCapture({ api, content }) {
   }
 
   async function screenshot(tabId, { scale = 1 } = {}) {
-    const vp = await content.call(tabId, 0, "input.viewport");
+    const vp = await sizedViewport(tabId);
     const frame = targetSize(vp.width, vp.height);
     const s = clampScale(scale);
     const width = Math.max(1, Math.round(frame.width * s));
