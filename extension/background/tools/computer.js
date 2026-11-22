@@ -12,6 +12,7 @@ const CLICKS = {
 };
 const DIRECTIONS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const SETTLING = new Set(["left_click", "right_click", "double_click", "triple_click", "type", "key"]);
+const settles = (args) => SETTLING.has(args.action) && !(args.action === "type" && !String(args.text ?? "").includes("\n"));
 const HOVER_SETTLE_MS = 300;
 const sleep = (ms, signal) => new Promise((resolve) => {
   if (signal?.aborted) return resolve();
@@ -79,6 +80,12 @@ export function computerTool({ api, content, capture, images, recorder, render =
     return [{ type: "text", text: `Screenshot ${shot.width}x${shot.height} (jpeg)${scaled}. Image ID: ${images.add(sessionId, shot)}` }, image(shot)];
   }
 
+  async function fullPageBlocks(tab, scale, sessionId) {
+    const shot = await capture.fullPage(tab.id, { scale });
+    const text = `Full page ${shot.page.width}x${shot.page.height} CSS px${shot.cut ? " (the page is larger and was cut)" : ""} as ${shot.width}x${shot.height} (jpeg). For reading only: its coordinates are not click targets. Image ID: ${images.add(sessionId, shot)}`;
+    return [{ type: "text", text }, image(shot)];
+  }
+
   async function perform(tab, args, signal, sessionId) {
     const { action } = args;
     if (CLICKS[action]) {
@@ -98,7 +105,7 @@ export function computerTool({ api, content, capture, images, recorder, render =
     }
     switch (action) {
       case "screenshot":
-        return screenshotBlocks(tab, args.scale, sessionId);
+        return args.full_page === true ? fullPageBlocks(tab, args.scale, sessionId) : screenshotBlocks(tab, args.scale, sessionId);
       case "zoom": {
         if (!Array.isArray(args.region) || args.region.length !== 4) throw new Error("zoom: region [x0, y0, x1, y1] is required");
         const region = args.region.map(Number);
@@ -148,6 +155,11 @@ export function computerTool({ api, content, capture, images, recorder, render =
         await act(tab, 0, "input.type", { text: args.text }, action);
         return `Typed ${JSON.stringify(args.text)}`;
       }
+      case "paste": {
+        if (typeof args.text !== "string" || args.text === "") throw new Error("paste: text is required");
+        const result = await act(tab, 0, "input.paste", { text: args.text }, action);
+        return `Pasted ${args.text.length} character(s)${result.handled ? " through the page's paste handler" : ""}`;
+      }
       case "key": {
         if (typeof args.text !== "string" || !args.text.trim()) throw new Error("key: text is required");
         const repeat = clampInt(args.repeat, 1, 100, 1);
@@ -164,7 +176,7 @@ export function computerTool({ api, content, capture, images, recorder, render =
   }
 
   async function run({ tab, args, signal, sessionId }) {
-    if (!SETTLING.has(args.action)) return perform(tab, args, signal, sessionId);
+    if (!settles(args)) return perform(tab, args, signal, sessionId);
     const navigation = watch(api, tab.id, { signal });
     let result;
     try {

@@ -117,3 +117,52 @@ test("the domain guard blocks typing once the page changed host", () => {
   assert.throws(() => w.__cf.input.type({ text: "x", guard: { host: "good.test", action: "type" } }), /different domain during type/);
   assert.equal(w.document.querySelector("input").value, "");
 });
+
+const withClipboardEvents = (w) => {
+  w.wrappedJSObject = w;
+  w.cloneInto = (value) => value;
+  w.ClipboardEvent = class ClipboardEvent extends w.Event {
+    constructor(type, init) {
+      super(type, init);
+      this.clipboardData = { getData: (dataType) => (dataType === init.dataType ? init.data : "") };
+    }
+  };
+};
+
+test("paste shortcuts are refused, since the clipboard cannot be read", () => {
+  const { w, el } = focused(`<input value="before">`);
+  for (const spec of ["ctrl+v", "cmd+v", "ctrl+shift+V", "shift+Insert"]) assert.throws(() => w.__cf.input.keys({ spec }), /Use the paste action/, spec);
+  assert.equal(el.value, "before");
+});
+
+test("paste inserts the text itself when the page leaves the paste event alone", () => {
+  const w = loadContent(`<textarea>ab</textarea>`, FILES, { before: withClipboardEvents });
+  const el = w.document.querySelector("textarea");
+  el.focus();
+  el.setSelectionRange(1, 1);
+  const seen = [];
+  el.addEventListener("paste", (e) => seen.push(e.clipboardData.getData("text/plain")));
+  assert.deepEqual(plain(w.__cf.input.paste({ text: "one\ntwo" })), { handled: false });
+  assert.deepEqual(seen, ["one\ntwo"]);
+  assert.equal(el.value, "aone\ntwob");
+});
+
+test("paste leaves the insertion to a page that handles the paste event", () => {
+  const w = loadContent(`<div contenteditable="true"></div>`, FILES, { before: withClipboardEvents });
+  const el = w.document.querySelector("div");
+  el.focus();
+  el.addEventListener("paste", (e) => {
+    e.preventDefault();
+    el.textContent = `[${e.clipboardData.getData("text/plain")}]`;
+  });
+  assert.deepEqual(plain(w.__cf.input.paste({ text: "x" })), { handled: true });
+  assert.equal(el.textContent, "[x]");
+});
+
+test("paste needs a focused editable element and obeys the domain guard", () => {
+  const w = loadContent(`<button>Plain</button><input>`, FILES, { url: "https://evil.test/", before: withClipboardEvents });
+  assert.throws(() => w.__cf.input.paste({ text: "x" }), /No editable element is focused \(focus is on <body>\)/);
+  w.document.querySelector("input").focus();
+  assert.throws(() => w.__cf.input.paste({ text: "x", guard: { host: "good.test", action: "paste" } }), /different domain during paste/);
+  assert.equal(w.document.querySelector("input").value, "");
+});

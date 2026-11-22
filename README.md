@@ -32,7 +32,7 @@ Not possible in Firefox: OS-level input (CSS `:hover`, native `<select>` popups 
 
 ## Safety
 
-The add-on works in your real profile, with your logins. `javascript_tool` runs any code in the page, including requests with your cookies. The bridge only accepts connections from your user account (a private Unix socket; on Windows a named pipe checked with a key).
+The add-on works in your real profile, with your logins. `javascript_tool` runs any code in the page, including requests with your cookies. Console and network logs are kept only for tabs that belong to a session. The bridge only accepts connections from your user account (a private Unix socket; on Windows a named pipe checked with a key).
 
 ## Tests
 

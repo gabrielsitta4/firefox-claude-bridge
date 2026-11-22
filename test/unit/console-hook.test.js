@@ -40,6 +40,7 @@ test("console queue keeps 1000 entries per flush and reports how many were dropp
   const w = loadContent("", ["console-hook.js"]);
   const sent = [];
   w.browser = { runtime: { sendMessage: (message) => { sent.push(message); return Promise.resolve(); } } };
+  w.__cf.consoleHook.enable({ on: true });
   for (let i = 0; i < 1005; i++) w.__cf.consoleHook.record("log", `m${i}`);
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.equal(sent.length, 1);
@@ -53,6 +54,7 @@ test("a huge message and a huge page URL are sent truncated with a marker", asyn
   const w = loadContent("", ["console-hook.js"], { url: `https://shop.test/?${"y".repeat(100_000)}` });
   const sent = [];
   w.browser = { runtime: { sendMessage: (message) => { sent.push(message); return Promise.resolve(); } } };
+  w.__cf.consoleHook.enable({ on: true });
   w.__cf.consoleHook.record("log", "x".repeat(100_000));
   await new Promise((resolve) => setTimeout(resolve, 300));
   const [entry] = sent[0].entries;
@@ -74,13 +76,58 @@ test("error stacks are limited to 10 lines and an unreadable stack is skipped", 
   assert.equal(format(sealed), "Error: sealed");
 });
 
-test("uncaught errors include the stack of an Error and no stack from other values", async () => {
+function hookedPage(answer) {
   const w = loadContent("", []);
+  const sent = [];
   w.wrappedJSObject = w;
   w.exportFunction = (fn, target, { defineAs }) => { target[defineAs] = fn; };
+  w.browser = { runtime: { sendMessage: (message) => {
+    if (message.type === "console.query") return answer();
+    sent.push(message);
+    return Promise.resolve();
+  } } };
   w.eval(readFileSync(new URL("../../extension/content/console-hook.js", import.meta.url), "utf8"));
-  const sent = [];
-  w.browser = { runtime: { sendMessage: (message) => { sent.push(message); return Promise.resolve(); } } };
+  return { w, sent };
+}
+const settled = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
+const texts = (sent) => sent.map((m) => Array.from(m.entries, (e) => e.text));
+
+test("messages logged before the background answers are sent once the tab turns out to be a session's", async () => {
+  let answer;
+  const { w, sent } = hookedPage(() => new Promise((resolve) => { answer = resolve; }));
+  w.console.log("early", { n: 1 });
+  await settled();
+  assert.deepEqual(sent, []);
+  answer({ on: true });
+  await settled();
+  assert.deepEqual(texts(sent), [['early {"n":1}']]);
+  w.console.warn("later");
+  await settled();
+  assert.equal(sent[1].entries[0].text, "later");
+});
+
+test("a tab outside every session sends nothing, and starts sending when it joins one", async () => {
+  for (const answer of [() => Promise.resolve({ on: false }), () => Promise.reject(new Error("no background"))]) {
+    const { w, sent } = hookedPage(answer);
+    w.console.log("early");
+    await settled(50);
+    w.console.error("private");
+    w.dispatchEvent(new w.ErrorEvent("error", { message: "boom", filename: "f", lineno: 1, colno: 1 }));
+    await settled();
+    assert.deepEqual(sent, []);
+    w.__cf.consoleHook.enable({ on: true });
+    w.console.log("in session");
+    await settled();
+    assert.deepEqual(texts(sent), [["in session"]]);
+    w.__cf.consoleHook.enable({ on: false });
+    w.console.log("left");
+    await settled();
+    assert.equal(sent.length, 1);
+  }
+});
+
+test("uncaught errors include the stack of an Error and no stack from other values", async () => {
+  const { w, sent } = hookedPage(() => Promise.resolve({ on: true }));
   const error = new w.Error("boom");
   error.stack = "f@https://a.test/app.js:3:7";
   w.dispatchEvent(new w.ErrorEvent("error", { message: "boom", filename: "https://a.test/app.js", lineno: 3, colno: 7, error }));

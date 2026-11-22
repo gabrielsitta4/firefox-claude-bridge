@@ -53,11 +53,15 @@ function listenedStore() {
     runtime: { onMessage: event("message") },
   };
   const store = createLogStore();
-  installLogListeners(api, store);
+  const logs = installLogListeners(api, store);
+  logs.watch(1);
   return {
     store,
-    commit: (url) => listeners.committed({ tabId: 1, frameId: 0, url }),
-    log: (text) => listeners.message({ type: "console", entries: [message("log", text)] }, { tab: { id: 1 }, frameId: 0 }),
+    logs,
+    listeners,
+    commit: (url, tabId = 1) => listeners.committed({ tabId, frameId: 0, url }),
+    log: (text, tabId = 1) => listeners.message({ type: "console", entries: [message("log", text)] }, { tab: { id: tabId }, frameId: 0 }),
+    request: (url, tabId = 1) => listeners.request({ tabId, requestId: url, method: "GET", url, type: "xmlhttprequest" }),
   };
 }
 
@@ -117,4 +121,33 @@ test("truncated console messages and request URLs do not keep the full strings a
   gc();
   const retainedMB = (process.memoryUsage().heapUsed - before) / 1e6;
   assert.ok(retainedMB < 30, `${retainedMB.toFixed(1)} MB retained for 1500 strings of about 2000 characters`);
+});
+
+test("console messages, commits and requests of a tab outside every session are not kept", () => {
+  const { store, commit, log, request } = listenedStore();
+  commit("https://bank.test/", 9);
+  log("user tab log", 9);
+  request("https://bank.test/api/balance", 9);
+  assert.match(store.readConsole(9), /^No console messages found\.$/);
+  assert.match(store.readNetwork(9), /^No network requests found\.$/);
+  log("session tab log");
+  request("https://a.test/api");
+  assert.match(store.readConsole(1), /session tab log/);
+  assert.match(store.readNetwork(1), /https:\/\/a\.test\/api/);
+});
+
+test("a tab that leaves its session or closes loses its buffers and is no longer recorded", () => {
+  const { store, logs, listeners, log, request } = listenedStore();
+  log("before leaving");
+  request("https://a.test/before");
+  logs.unwatch(1);
+  log("after leaving");
+  request("https://a.test/after");
+  assert.match(store.readConsole(1), /^No console messages found\.$/);
+  assert.match(store.readNetwork(1), /^No network requests found\.$/);
+  logs.watch(2);
+  log("open", 2);
+  listeners.removed(2);
+  log("closed", 2);
+  assert.match(store.readConsole(2), /^No console messages found\.$/);
 });

@@ -73,8 +73,9 @@ export function scoreNodes(nodes, query) {
   return hits.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, 20);
 }
 
-export function formatFind(hits, query) {
-  if (!hits.length) return `No elements matched "${query}". Try other words that appear on the page, or use read_page.`;
+export function formatFind(hits, query, { truncatedNodes = false } = {}) {
+  const note = truncatedNodes ? "\n[the page has more elements than find can search, so later ones were left out — use read_page with ref_id to look inside a section]" : "";
+  if (!hits.length) return `No elements matched "${query}". Try other words that appear on the page, or use read_page.${note}`;
   const lines = hits.map(({ node }) => `- ${node.ref}: ${renderNode({ ...node, level: 0, ref: undefined })}`);
-  return `Found ${hits.length} element(s) matching "${query}", best first:\n\n${lines.join("\n")}`;
+  return `Found ${hits.length} element(s) matching "${query}", best first:\n\n${lines.join("\n")}${note}`;
 }

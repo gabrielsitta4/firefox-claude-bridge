@@ -43,16 +43,17 @@ export function pageTools({ api, content }) {
       async run({ tab, args }) {
         const query = String(args.query ?? "").trim();
         if (!query) throw new Error("find: query is required");
-        const { nodes } = await collectTree(content, tab.id, { filter: "all", depth: 100, refId: null });
-        return formatFind(scoreNodes(nodes, query), query);
+        const { nodes, truncated } = await collectTree(content, tab.id, { filter: "all", depth: 100, refId: null });
+        return formatFind(scoreNodes(nodes, query), query, { truncatedNodes: truncated });
       },
     },
     get_page_text: {
       tabScoped: true,
       async run({ tab, args }) {
-        const page = await content.call(tab.id, 0, "text.pageText");
-        if (page.text.length < 10) return "No text content found. The page may consist mostly of images, video or canvas.";
-        const text = truncateAtLine(page.text, args.max_chars ?? 50_000, "Pass a larger max_chars, or use read_page with a ref_id to focus on a smaller section.");
+        const target = args.ref_id ? parseRef(args.ref_id) : { frameId: 0, ref: null };
+        const page = await content.call(tab.id, target.frameId, "text.pageText", { ref: target.ref });
+        if (!target.ref && page.text.length < 10) return "No text content found. The page may consist mostly of images, video or canvas.";
+        const text = truncateAtLine(page.text, args.max_chars ?? 50_000, "Pass a larger max_chars, or pass ref_id (from read_page or find) to read one section.");
         return `Title: ${page.title}\nURL: ${page.url}\nSource element: <${page.tag}>\n---\n${text}`;
       },
     },

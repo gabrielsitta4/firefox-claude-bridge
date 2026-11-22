@@ -12,6 +12,7 @@ import { TOOLS, TOOL_BY_NAME } from "./tools.js";
 
 export const CALL_TIMEOUT_MS = 30_000;
 export const SCRIPT_TIMEOUT_MS = 120_000;
+export const GIF_EXPORT_TIMEOUT_MS = 180_000;
 export const BATCH_TIMEOUT_MS = 90_000;
 export const HANDSHAKE_TIMEOUT_MS = 5_000;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -154,6 +155,7 @@ export class BridgeClient {
 
 export function callTimeout(name, args) {
   if (name === "javascript_tool") return SCRIPT_TIMEOUT_MS;
+  if (name === "gif_creator" && args.action === "export") return GIF_EXPORT_TIMEOUT_MS;
   if (name === "computer" && args.action === "wait") return Math.max(CALL_TIMEOUT_MS, Number(args.duration) * 1000 + 10_000 || 0);
   return CALL_TIMEOUT_MS;
 }

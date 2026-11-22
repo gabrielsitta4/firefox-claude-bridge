@@ -46,6 +46,11 @@ test("app directories, manifest paths and the package copy are per platform", ()
   assert.match(PACKAGE_VERSION, /^\d+\.\d+\.\d+$/);
 });
 
+test("the add-on manifest and the package carry the same version", () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL("../../extension/manifest.json", import.meta.url), "utf8"));
+  assert.equal(manifest.version, PACKAGE_VERSION);
+});
+
 test("on macOS and Linux the bridge socket is in the run folder of the app directory", () => {
   assert.equal(socketPathFor("darwin", { homedir: "/Users/u", uid: 501 }), path.join("/Users/u", "Library/Application Support/firefox-claude-bridge/run/bridge.sock"));
   assert.equal(socketPathFor("linux", { homedir: "/home/u", uid: 1000 }), path.join("/home/u", ".local/share/firefox-claude-bridge/run/bridge.sock"));

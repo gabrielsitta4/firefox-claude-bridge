@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PAGES = fileURLToPath(new URL("./pages/", import.meta.url));
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".txt": "text/plain" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".txt": "text/plain", ".pdf": "application/pdf" };
 
 function handler(req, res) {
   const url = new URL(req.url, "http://fixture");

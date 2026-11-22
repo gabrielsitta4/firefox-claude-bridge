@@ -126,8 +126,9 @@ test("navigate waits for the page load when the process-switch abort arrives whi
   assert.equal(await result, `Navigated to ${url} — "Frames"`);
 });
 
-test("withScheme prefixes https to scheme-less URLs including host:port and keeps real schemes", () => {
-  for (const url of ["localhost:3000", "example.com:8080/path", "example.com", "127.0.0.1:8080"]) assert.equal(withScheme(url), `https://${url}`);
+test("withScheme prefixes https to scheme-less URLs, http to local ones, and keeps real schemes", () => {
+  for (const url of ["example.com:8080/path", "example.com", "localhost.example.com", "172.32.0.1", "8.8.8.8:53", "10.example.com"]) assert.equal(withScheme(url), `https://${url}`);
+  for (const url of ["localhost:3000", "localhost", "app.localhost/x", "127.0.0.1:8080", "192.168.0.110:8123", "10.0.0.5/admin", "172.16.4.1", "172.31.255.1:80", "[::1]:5173"]) assert.equal(withScheme(url), `http://${url}`);
   for (const url of ["http://a.test", "HTTPS://a.test", "ftp://a.test", "about:blank", "data:text/html,hi", "javascript:void 0", "view-source:https://a.test", "moz-extension://id/page.html", "file:///tmp/a.html"]) assert.equal(withScheme(url), url);
 });
 

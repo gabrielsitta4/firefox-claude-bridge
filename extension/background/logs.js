@@ -88,14 +88,20 @@ export function createLogStore({ maxConsole = 10_000, maxNetwork = 1_000 } = {})
 
 export function installLogListeners(api, store) {
   const filter = { urls: ["<all_urls>"] };
-  api.webRequest.onBeforeRequest.addListener((d) => { if (d.tabId >= 0) store.requestStarted(d.tabId, d); }, filter);
+  const watched = new Set();
+  api.webRequest.onBeforeRequest.addListener((d) => { if (watched.has(d.tabId)) store.requestStarted(d.tabId, d); }, filter);
   api.webRequest.onCompleted.addListener((d) => { if (d.tabId >= 0) store.requestFinished(d.tabId, d.requestId, String(d.statusCode)); }, filter);
   api.webRequest.onErrorOccurred.addListener((d) => { if (d.tabId >= 0) store.requestFinished(d.tabId, d.requestId, `failed (${d.error})`); }, filter);
   // When a navigation switches process, Firefox can report the commit of a new tab's about:blank load after the page the tab
   // navigated to has committed and logged, so about:blank never resets the console buffer.
-  api.webNavigation.onCommitted.addListener((d) => { if (d.frameId === 0 && d.url !== "about:blank") store.committed(d.tabId, d.url); });
-  api.tabs.onRemoved.addListener((tabId) => store.removeTab(tabId));
+  api.webNavigation.onCommitted.addListener((d) => { if (d.frameId === 0 && d.url !== "about:blank" && watched.has(d.tabId)) store.committed(d.tabId, d.url); });
+  const unwatch = (tabId) => {
+    watched.delete(tabId);
+    store.removeTab(tabId);
+  };
+  api.tabs.onRemoved.addListener(unwatch);
   api.runtime.onMessage.addListener((msg, sender) => {
-    if (msg?.type === "console" && sender.tab) store.addConsole(sender.tab.id, msg.entries);
+    if (msg?.type === "console" && watched.has(sender.tab?.id)) store.addConsole(sender.tab.id, msg.entries);
   });
+  return { watch: (tabId) => { watched.add(tabId); }, unwatch };
 }

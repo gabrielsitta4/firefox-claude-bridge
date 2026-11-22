@@ -26,6 +26,7 @@ function setup(replies = {}, { suffix = "" } = {}) {
     toCss: (tabId, [x, y]) => ({ x: x * 2, y: y * 2 }),
     screenshot: async () => ({ base64: "AAAA", mimeType: "image/jpeg", width: 640, height: 400, frame: { width: 640, height: 400 } }),
     zoom: async () => ({ base64: "BBBB", mimeType: "image/png", width: 300, height: 200 }),
+    fullPage: async () => ({ base64: "CCCC", mimeType: "image/jpeg", width: 500, height: 1500, page: { width: 1280, height: 3840 }, cut: false }),
   };
   const watched = [];
   const watch = (_api, tabId) => {
@@ -92,6 +93,7 @@ test("reload chords reload the tab and other keys report what was pressed", asyn
 test("screenshot, scroll and zoom return image blocks and bad input is rejected", async () => {
   const { run } = setup();
   assert.deepEqual(await run({ action: "screenshot" }), [{ type: "text", text: "Screenshot 640x400 (jpeg). Image ID: img_1" }, { type: "image", data: "AAAA", mimeType: "image/jpeg" }]);
+  assert.deepEqual(await run({ action: "screenshot", full_page: true }), [{ type: "text", text: "Full page 1280x3840 CSS px as 500x1500 (jpeg). For reading only: its coordinates are not click targets. Image ID: img_2" }, { type: "image", data: "CCCC", mimeType: "image/jpeg" }]);
   const scrolled = await run({ action: "scroll", coordinate: [1, 1], scroll_direction: "down" });
   assert.equal(scrolled[0].text, "Scrolled down by 3 at (1, 1)");
   assert.equal(scrolled.at(-1).type, "image");
@@ -104,12 +106,21 @@ test("screenshot, scroll and zoom return image blocks and bad input is rejected"
 test("clicks, typing and keys report the navigation they started", async () => {
   const { run, watched } = setup({}, { suffix: '→ Navigated to https://b.test/ — "B"' });
   assert.equal(await run({ action: "left_click", coordinate: [1, 1] }), 'Clicked at (1, 1) → Navigated to https://b.test/ — "B"');
-  assert.equal(await run({ action: "type", text: "hi" }), 'Typed "hi" → Navigated to https://b.test/ — "B"');
+  assert.equal(await run({ action: "type", text: "hi\n" }), 'Typed "hi\\n" → Navigated to https://b.test/ — "B"');
   assert.equal(await run({ action: "key", text: "Enter" }), 'Pressed Enter → Navigated to https://b.test/ — "B"');
   assert.equal(watched.length, 3);
   await run({ action: "screenshot" });
   await run({ action: "hover", coordinate: [1, 1] });
   assert.equal(watched.length, 3);
+});
+
+test("typing or pasting text without a line break does not wait for a navigation", async () => {
+  const { run, watched } = setup({ "0:input.paste": (args) => ({ handled: args.text === "rich" }) }, { suffix: "→ never used" });
+  assert.equal(await run({ action: "type", text: "hi" }), 'Typed "hi"');
+  assert.equal(await run({ action: "paste", text: "two\nlines" }), "Pasted 9 character(s)");
+  assert.equal(await run({ action: "paste", text: "rich" }), "Pasted 4 character(s) through the page's paste handler");
+  await assert.rejects(run({ action: "paste" }), /paste: text is required/);
+  assert.equal(watched.length, 0);
 });
 
 test("a failed action stops watching for navigations", async () => {

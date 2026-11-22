@@ -80,10 +80,27 @@ test("the domain guard stops input when the page host changed", () => {
   assert.equal(w.document.getElementById("n").value, "");
 });
 
-test("page text prefers the longest matching content element", () => {
-  const w = loadContent(`<nav>Site navigation</nav><article>Short</article><article>The   much longer
+test("page text prefers the article over the rest of the page", () => {
+  const w = loadContent(`<nav>Site navigation</nav><article>The   much longer
     article text</article><footer>Footer</footer>`, FILES);
   assert.deepEqual(plain(w.__cf.text.pageText()), { title: "Test", url: "https://example.test/page", tag: "article", text: "The much longer\narticle text" });
+});
+
+test("page text of sibling articles comes from the element that holds them all", () => {
+  const w = loadContent(`<nav>Site navigation</nav><div id="thread"><h1>Thread title</h1><article>First post</article>
+    <article>The second, longer post<article>A quoted post</article></article><article>Third post</article></div><footer>Footer</footer>`, FILES);
+  const page = w.__cf.text.pageText();
+  assert.equal(page.tag, "div");
+  for (const part of ["Thread title", "First post", "The second, longer post", "A quoted post", "Third post"]) assert.ok(page.text.includes(part), part);
+  assert.ok(!page.text.includes("Site navigation") && !page.text.includes("Footer"));
+});
+
+test("page text with a ref returns that element's text, however short", () => {
+  const w = loadContent(`<main>The main region holds the most text here</main><aside><button>Reply</button></aside>`, FILES);
+  const page = w.__cf.text.pageText({ ref: refByName(w, "Reply") });
+  assert.equal(page.tag, "button");
+  assert.equal(page.text, "Reply");
+  assert.throws(() => w.__cf.text.pageText({ ref: "ref_999" }), /Element ref_999 not found/);
 });
 
 test("page text falls back to the body", () => {

@@ -33,7 +33,7 @@ test("the install summary says what happened with Claude Code and shows the conf
   assert.match(registered, /^Installed Claude Bridge for Firefox \d+\.\d+\.\d+\n/);
   assert.match(registered, /App directory: {5}\/app\n/);
   assert.match(registered, /Native messaging: {2}\/m\.json\n/);
-  assert.match(registered, /Claude Code: registered the "firefox" MCP server\./);
+  assert.match(registered, /Claude Code: registered the "open-claude-in-firefox" MCP server\./);
   assert.match(registered, /"command": "\/node"/);
   assert.match(registered, /Install the signed add-on \(see Install in the README\)/);
   assert.match(formatInstall({ ...base, claudeStatus: "not-found" }), /Claude Code: `claude` was not found on PATH\. Register the server with:\n {2}claude mcp add/);
@@ -42,7 +42,7 @@ test("the install summary says what happened with Claude Code and shows the conf
 
 test("the install summary reports a failed Claude Code registration with the command to run", () => {
   const out = formatInstall({ appDir: "/app", manifestPath: "/m.json", warnings: [], claudeStatus: "failed", claudeError: "exit 1", claudeCommand: "claude mcp add x", mcpConfig: {} });
-  assert.match(out, /Claude Code: registering the "firefox" MCP server failed \(exit 1\)\. Register it with:\n {2}claude mcp add x/);
+  assert.match(out, /Claude Code: registering the "open-claude-in-firefox" MCP server failed \(exit 1\)\. Register it with:\n {2}claude mcp add x/);
 });
 
 test("the install summary prints warnings right after the native messaging line", () => {

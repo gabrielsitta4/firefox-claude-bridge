@@ -90,6 +90,7 @@
   };
   const isZoomChord = (c) => (c.mods.ctrl || c.mods.meta) && ["=", "+", "-", "0"].includes(c.key);
   const isReloadChord = (c) => c.key === "F5" || ((c.mods.ctrl || c.mods.meta) && c.key.toLowerCase() === "r");
+  const isPasteChord = (c) => ((c.mods.ctrl || c.mods.meta) && c.key.toLowerCase() === "v") || (c.mods.shift && c.key === "Insert");
 
   function activeTarget() {
     let el = document.activeElement ?? document.body ?? document.documentElement;
@@ -301,14 +302,19 @@
   }
 
   function viewport() {
-    return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, scrollX, scrollY };
+    const root = document.scrollingElement ?? document.documentElement;
+    return { width: innerWidth, height: innerHeight, dpr: devicePixelRatio, scrollX, scrollY, pageWidth: root.scrollWidth, pageHeight: root.scrollHeight };
+  }
+
+  function requireEditable(el) {
+    if (!isEditable(el)) throw new Error(`No editable element is focused (focus is on ${describeElement(el)}). Click the field first.`);
   }
 
   function type({ text, guard = null }) {
     const target = activeTarget();
     if (target.redirect) return target;
     cf.dom.guardHost(guard);
-    if (!isEditable(target.el)) throw new Error(`No editable element is focused (focus is on ${describeElement(target.el)}). Click the field first.`);
+    requireEditable(target.el);
     for (const ch of String(text)) {
       if (ch === "\r") continue;
       pressChord(ch === "\n" ? parseChord("Enter") : charChord(ch));
@@ -316,9 +322,23 @@
     return {};
   }
 
+  function paste({ text, guard = null }) {
+    const target = activeTarget();
+    if (target.redirect) return target;
+    cf.dom.guardHost(guard);
+    const { el } = target;
+    requireEditable(el);
+    const win = el.ownerDocument.defaultView;
+    const event = new win.wrappedJSObject.ClipboardEvent("paste", cloneInto({ dataType: "text/plain", data: text, bubbles: true, cancelable: true, composed: true }, win));
+    const handled = !el.dispatchEvent(event);
+    if (!handled) insertText(el, text);
+    return { handled };
+  }
+
   function keys({ spec, repeat = 1, guard = null }) {
     const chords = parseKeySpec(spec);
     if (chords.some(isZoomChord)) throw new Error("Page zoom shortcuts are not supported. Use the zoom action to magnify a region.");
+    if (chords.some(isPasteChord)) throw new Error("The system clipboard cannot be read, so paste shortcuts do nothing. Use the paste action with the text to paste.");
     if (chords.some(isReloadChord)) {
       if (chords.length > 1) throw new Error("Reload (cmd+r / ctrl+r / F5) must be sent as its own key action.");
       return { reload: { bypassCache: chords[0].mods.shift || (chords[0].key === "F5" && chords[0].mods.ctrl) } };
@@ -583,5 +603,5 @@
     return { text: `Dropped ${name} on <${tagOf(at.el).toLowerCase()}>${accepted ? "" : " (the page did not handle the drop)"}`, point: topPoint(at.el, at.x, at.y) };
   }
 
-  cf.input = { viewport, type, keys, parseKeySpec, click, hover, scroll, scrollTo, drag, dropFiles };
+  cf.input = { viewport, type, paste, keys, parseKeySpec, click, hover, scroll, scrollTo, drag, dropFiles };
 })();

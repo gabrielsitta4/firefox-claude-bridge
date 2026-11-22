@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { EXTENSION_ID, HOST_NAME, PACKAGE_NAME, PIPE_KEY_FILE, PIPE_NAME_FILE, REGISTRY_KEY, appDirFor, bridgeAddress, bridgeKey, nativeManifestPath, packageDirFor } from "./paths.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const MCP_NAME = "open-claude-in-firefox";
+export const MCP_NAME = "open-claude-in-firefox";
 
 const succeeds = (fn) => {
   try {

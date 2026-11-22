@@ -19,7 +19,7 @@ export const TOOLS = [
   },
   {
     name: "navigate",
-    description: 'Load a URL in a tab, or go "back" / "forward" in its history. Waits up to 15 seconds for the page to finish loading and returns the final URL and title. URLs without a scheme get https://.',
+    description: 'Load a URL in a tab, or go "back" / "forward" in its history. Waits up to 15 seconds for the page to finish loading and returns the final URL and title. URLs without a scheme get https://, or http:// for localhost and private network addresses.',
     inputSchema: { type: "object", properties: { url: { type: "string", description: 'URL to load, or "back" / "forward".' }, tabId }, required: ["url", "tabId"] },
   },
   {
@@ -29,21 +29,23 @@ export const TOOLS = [
       "* Take a screenshot before clicking by coordinate; coordinates are pixels in the most recent screenshot of that tab.",
       "* Prefer ref targets from read_page or find over coordinates when you have them.",
       "* Click the center of elements.",
-      "* Clicks, type and key wait up to 0.5 s for a navigation to start and then up to 10 s for it to finish, and report where the page went.",
+      "* Clicks, key, and type whose text has a line break (it presses Enter) wait up to 0.5 s for a navigation to start and then up to 10 s for it to finish, and report where the page went.",
       "* In this session's tabs, alert() is dismissed, confirm() answers OK and prompt() returns its default text; the result shows each dialog and the answer given.",
       '* key takes space-separated keys or chords, e.g. "Enter", "Tab", "shift+Tab", "cmd+a", "Page_Down". Use "cmd" on macOS.',
+      "* The system clipboard cannot be read, so ctrl+v does nothing: use paste with the text.",
     ].join("\n"),
     inputSchema: {
       type: "object",
       properties: {
         action: {
           type: "string",
-          enum: ["left_click", "right_click", "double_click", "triple_click", "type", "key", "screenshot", "wait", "scroll", "scroll_to", "hover", "left_click_drag", "zoom"],
+          enum: ["left_click", "right_click", "double_click", "triple_click", "type", "paste", "key", "screenshot", "wait", "scroll", "scroll_to", "hover", "left_click_drag", "zoom"],
           description: [
             "left_click / right_click / double_click / triple_click: click at coordinate or ref.",
             "type: type text into the focused element.",
+            "paste: put text into the focused element in one step, as a paste event the page can handle; quicker than type for long text and does not touch the system clipboard.",
             "key: press keys or chords given in text.",
-            "screenshot: capture the visible part of the page.",
+            "screenshot: capture the visible part of the page, or the whole page with full_page.",
             "wait: pause for duration seconds.",
             "scroll: scroll at coordinate (or ref) in scroll_direction by scroll_amount ticks; returns a screenshot.",
             "scroll_to: scroll the element with ref into view.",
@@ -55,13 +57,14 @@ export const TOOLS = [
         coordinate: point("[x, y] in screenshot pixels: the click, hover or scroll target, or the end point of left_click_drag."),
         start_coordinate: point("[x, y] start point for left_click_drag."),
         ref: { type: "string", description: 'Element ref from read_page or find (e.g. "ref_12"). Alternative to coordinate for clicks, hover and scroll; required for scroll_to.' },
-        text: { type: "string", description: "Text to type (type) or keys to press (key)." },
+        text: { type: "string", description: "Text to type (type), text to paste (paste) or keys to press (key)." },
         modifiers: { type: "string", description: 'Modifier keys held during a click, joined with "+": ctrl, shift, alt, cmd.' },
         scroll_direction: { type: "string", enum: ["up", "down", "left", "right"] },
         scroll_amount: { type: "integer", minimum: 1, maximum: 10, description: "Scroll wheel ticks of 100 px. Default 3." },
         duration: { type: "number", minimum: 0, maximum: 30, description: "Seconds to wait (wait action), up to 30." },
         region: { type: "array", items: { type: "number" }, minItems: 4, maxItems: 4, description: "[x0, y0, x1, y1] in screenshot pixels (zoom action)." },
         repeat: { type: "integer", minimum: 1, maximum: 100, description: "Repeat the key sequence this many times (key action). Default 1." },
+        full_page: { type: "boolean", description: "screenshot: capture the whole page from top to bottom, scaled down to fit one image, for an overview. Clicks keep using the last normal screenshot." },
         scale: { type: "number", minimum: 0.1, maximum: 1, description: "Shrink the returned screenshot or zoom image by this factor to save tokens. Coordinates always refer to the full-size frame reported with the image." },
         tabId,
       },
@@ -95,8 +98,8 @@ export const TOOLS = [
   },
   {
     name: "get_page_text",
-    description: "Return the page's readable text, preferring the main article or content element. Good for reading long pages without screenshots. Limited to max_chars (default 50000) with a truncation note.",
-    inputSchema: { type: "object", properties: { tabId, max_chars: { type: "integer", minimum: 100 } }, required: ["tabId"] },
+    description: "Return the page's readable text, preferring the main content element; a page of several articles (posts, comments) returns all of them. Good for reading long pages without screenshots. Pass ref_id to read the full text of one element, e.g. a post that read_page shows shortened. Limited to max_chars (default 50000) with a truncation note.",
+    inputSchema: { type: "object", properties: { tabId, ref_id: { type: "string", description: "Only return the text of this element (a ref from read_page or find)." }, max_chars: { type: "integer", minimum: 100 } }, required: ["tabId"] },
   },
   {
     name: "read_console_messages",
@@ -183,7 +186,7 @@ export const TOOLS = [
   },
   {
     name: "gif_creator",
-    description: "Record this session's browser actions and export them as an animated GIF. start_recording begins capturing a frame after each action (clicks, typing, scrolling, navigation, form input, uploads); take a screenshot right after starting and right before stopping so the first and last frames show the page. stop_recording keeps the frames, clear discards them. export renders the GIF with optional overlays (click circles, drag arrows, action labels, progress bar, watermark) and either downloads it (download: true) or drops it on the page at coordinate, like upload_image. At most 200 frames are kept.",
+    description: "Record this session's browser actions and export them as an animated GIF. start_recording begins capturing a frame after each action (clicks, typing, scrolling, navigation, form input, uploads); take a screenshot right after starting and right before stopping so the first and last frames show the page. stop_recording keeps the frames, clear discards them. export renders the GIF with optional overlays (click circles, drag arrows, action labels, progress bar, watermark) and either downloads it (download: true) or drops it on the page at coordinate, like upload_image. At most 200 frames are kept, and exporting a long recording can take a minute or more.",
     inputSchema: {
       type: "object",
       properties: {

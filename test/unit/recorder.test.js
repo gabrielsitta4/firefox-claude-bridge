@@ -43,6 +43,7 @@ test("failed captures and frames past the limit are counted, not lost silently",
 
 test("actions get short labels and drags keep their path", () => {
   assert.equal(describeAction("computer", { action: "type", text: "x".repeat(60) }).label, `type "${"x".repeat(39)}…"`);
+  assert.equal(describeAction("computer", { action: "paste", text: "hello" }).label, 'paste "hello"');
   assert.deepEqual(describeAction("computer", { action: "left_click_drag", start_coordinate: [1, 2], coordinate: [3, 4] }).drag, { from: [1, 2], to: [3, 4] });
   assert.equal(describeAction("computer", { action: "screenshot" }).label, null);
   assert.equal(describeAction("form_input", { ref: "ref_2" }).label, "fill ref_2");

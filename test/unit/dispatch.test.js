@@ -201,3 +201,16 @@ test("tab tools report each finished call to the recorder", async () => {
   await dispatch({ type: "call", id: 1, sessionId: "s", tool: "act", args: { tabId: 4, x: 1 } });
   assert.deepEqual(recorded.map((r) => [r.sessionId, r.tab.id, r.tool, r.args.x]), [["s", 4, "act", 1]]);
 });
+
+test("a tab is marked as the session's before its tool runs, so what the tool triggers is recorded", async () => {
+  const order = [];
+  const tools = { look: { tabScoped: true, run: async () => { order.push("run"); return "ok"; } } };
+  const sessions = { ownedTab: async (_sessionId, tabId) => ({ id: tabId, url: "https://example.test/", active: true }), activate: async () => {}, tabChanges: async () => "" };
+  const dispatch = createDispatcher({
+    tools, sessions, activity: { start() {}, end() {} }, dialogs: { take: () => [] }, send: () => {},
+    control: { run: (_id, fn) => fn(new AbortController().signal) },
+    presence: { track: (tabId) => order.push(`track ${tabId}`) },
+  });
+  await dispatch(call("look", { tabId: 5 }));
+  assert.deepEqual(order, ["track 5", "run"]);
+});

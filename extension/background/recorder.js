@@ -18,6 +18,7 @@ export function describeAction(tool, args = {}) {
   if (CLICKS.has(action)) return { label: `${action.replace("_", " ")}${where}`, click: args.coordinate ?? null };
   if (action === "left_click_drag") return { label: "drag", drag: args.start_coordinate && args.coordinate ? { from: args.start_coordinate, to: args.coordinate } : null };
   if (action === "type") return { label: `type "${shorten(String(args.text ?? ""))}"` };
+  if (action === "paste") return { label: `paste "${shorten(String(args.text ?? ""))}"` };
   if (action === "key") return { label: `key ${shorten(String(args.text ?? ""))}` };
   if (action === "scroll") return { label: `scroll ${args.scroll_direction}${where}` };
   if (action === "hover") return { label: `hover${where}`, click: null };

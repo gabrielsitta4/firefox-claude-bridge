@@ -53,6 +53,12 @@ describe("tabs and navigation", () => {
     assert.match(textOf(await h.call("navigate", { tabId, url: "back" })), /basic\.html\?first/);
   });
 
+  test("navigate gives a scheme-less local address http", async () => {
+    const tabId = await openTab("/basic.html");
+    const r = await h.call("navigate", { tabId, url: `${h.fixtures.a.replace("http://", "")}/basic.html?local` });
+    assert.match(textOf(r), /^Navigated to http:\/\/127\.0\.0\.1:\d+\/basic\.html\?local — "Basic page"$/);
+  });
+
   test("another session cannot touch this session's tabs", async () => {
     const tabId = await openTab("/basic.html");
     const other = await h.connect();
@@ -203,6 +209,19 @@ describe("forms and page text", () => {
     assert.match(text, /^Title: Article page\nURL: http:\/\/127\.0\.0\.1:\d+\/article\.html\nSource element: <article>\n---\nHeadline/);
     assert.doesNotMatch(text, /Site navigation|Copyright footer/);
   });
+
+  test("get_page_text returns every post of a thread, and one post in full with ref_id", async () => {
+    const threadTab = await openTab("/thread.html");
+    const text = textOf(await h.call("get_page_text", { tabId: threadTab }));
+    assert.match(text, /Source element: <div>\n---\nThread title/);
+    for (const part of ["First post, short.", "the word finale.", "Third post."]) assert.ok(text.includes(part), part);
+    assert.doesNotMatch(text, /Site navigation|Copyright footer/);
+    const tree = textOf(await h.call("read_page", { tabId: threadTab }));
+    assert.doesNotMatch(tree, /finale/);
+    const second = [...tree.matchAll(/article \[(ref_\d+)\]/g)][1][1];
+    const post = textOf(await h.call("get_page_text", { tabId: threadTab, ref_id: second }));
+    assert.match(post, /Source element: <article>\n---\nSecond post, .* the word finale\.$/);
+  });
 });
 
 describe("computer", () => {
@@ -298,6 +317,34 @@ describe("computer", () => {
     await h.call("computer", { tabId: byPoint, action: "left_click", coordinate: map(105, 230) });
     assert.match(textOf(await h.call("read_page", { tabId: byPoint })), /frame clicked/);
   });
+
+  test("paste puts text into a field in one step and hands it to a page's paste handler", async () => {
+    const tree = textOf(await h.call("read_page", { tabId }));
+    await computer({ action: "left_click", ref: /textbox "Query" \[(ref_\d+)\]/.exec(tree)[1] });
+    assert.equal(textOf(await computer({ action: "paste", text: "colado ✓" })), "Pasted 8 character(s)");
+    assert.match(textOf(await h.call("read_page", { tabId })), /textbox "Query" \[ref_\d+\] value="colado ✓"/);
+    await computer({ action: "left_click", ref: /"Paste box" \[(ref_\d+)\]/.exec(tree)[1] });
+    assert.equal(textOf(await computer({ action: "paste", text: "two\nlines" })), "Pasted 9 character(s) through the page's paste handler");
+    assert.match(await log(), /pasted two\|lines/);
+    const refused = await computer({ action: "key", text: "ctrl+v" });
+    assert.equal(refused.isError, true);
+    assert.match(textOf(refused), /Use the paste action/);
+  });
+
+  test("a full-page screenshot covers the whole document", async () => {
+    const tall = await openTab("/tall.html");
+    const result = await h.call("computer", { tabId: tall, action: "screenshot", full_page: true });
+    const [, pageHeight, width, height] = /^Full page \d+x(\d+) CSS px as (\d+)x(\d+) \(jpeg\)\. For reading only/.exec(textOf(result)).map(Number);
+    assert.equal(pageHeight, 3000);
+    assert.ok(height <= 1568 && height > width, `${width}x${height}`);
+    assert.equal(imagesOf(result)[0].mimeType, "image/jpeg");
+  });
+
+  test("screenshot works on a PDF, where no content script runs", async () => {
+    const pdf = await openTab("/doc.pdf");
+    assert.match(textOf(await h.call("computer", { tabId: pdf, action: "screenshot" })), /^Screenshot \d+x\d+ \(jpeg\)/);
+    assert.match(textOf(await h.call("read_page", { tabId: pdf })), /Cannot access this page/);
+  });
 });
 
 describe("console and network", () => {
@@ -337,6 +384,17 @@ describe("console and network", () => {
     await eventually(async () => assert.match(textOf(await h.call("read_console_messages", { tabId })), /page loaded/));
     assert.match(textOf(await h.call("read_console_messages", { tabId, clear: true })), /page loaded/);
     assert.match(textOf(await h.call("read_console_messages", { tabId, pattern: "page loaded" })), /No console messages found/);
+  });
+
+  test("a tab opened from a session tab has its console and network from the first request", async () => {
+    const tabId = await openTab("/input.html");
+    await h.call("javascript_tool", { tabId, action: "javascript_exec", text: "document.getElementById('newtab').href = '/console.html'" });
+    const link = /link "Open basic in new tab" \[(ref_\d+)\]/.exec(textOf(await h.call("read_page", { tabId })))[1];
+    const opened = Number(/new tab (\d+)/.exec(textOf(await h.call("computer", { tabId, action: "left_click", ref: link })))[1]);
+    await eventually(async () => {
+      assert.match(textOf(await h.call("read_console_messages", { tabId: opened })), /page loaded 42/);
+      assert.match(textOf(await h.call("read_network_requests", { tabId: opened, urlPattern: "console.html" })), /statusCode: 200/);
+    });
   });
 });
 

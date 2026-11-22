@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { encode, onMessages } from "../../host/src/framing.js";
-import { BridgeClient, NOT_CONNECTED_MESSAGE, callTool, createBrowserPicker } from "../../host/src/mcp-server.js";
+import { BridgeClient, CALL_TIMEOUT_MS, GIF_EXPORT_TIMEOUT_MS, NOT_CONNECTED_MESSAGE, SCRIPT_TIMEOUT_MS, callTimeout, callTool, createBrowserPicker } from "../../host/src/mcp-server.js";
 import { startNativeHost } from "../../host/src/native-host.js";
 import { TOOLS } from "../../host/src/tools.js";
 import { tempAddress } from "./helpers/address.js";
@@ -302,4 +302,13 @@ test("a call made while Firefox restarts waits for the native host to come back"
   assert.deepEqual(await client.call("tabs_create_mcp", {}, 5000), ok("back"));
   assert.ok(Date.now() - started >= 500);
   client.close();
+});
+
+test("scripts, long waits and GIF exports get more time than other calls", () => {
+  assert.equal(callTimeout("navigate", { url: "a.test" }), CALL_TIMEOUT_MS);
+  assert.equal(callTimeout("javascript_tool", {}), SCRIPT_TIMEOUT_MS);
+  assert.equal(callTimeout("computer", { action: "wait", duration: 30 }), 40_000);
+  assert.equal(callTimeout("gif_creator", { action: "export" }), GIF_EXPORT_TIMEOUT_MS);
+  assert.equal(callTimeout("gif_creator", { action: "start_recording" }), CALL_TIMEOUT_MS);
+  assert.ok(GIF_EXPORT_TIMEOUT_MS > CALL_TIMEOUT_MS);
 });

@@ -10,6 +10,7 @@
   const queue = [];
   let dropped = 0;
   let timer = null;
+  let wanted = null;
 
   const clip = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…[truncated]` : text);
 
@@ -24,12 +25,22 @@
   };
 
   const record = (level, text) => {
+    if (wanted === false) return;
     if (queue.length >= MAX_QUEUE) {
       dropped++;
       return;
     }
     queue.push({ level, text: clip(text), url: clip(location.href), time: Date.now() });
-    timer ??= setTimeout(flush, 250);
+    if (wanted) timer ??= setTimeout(flush, 250);
+  };
+
+  const enable = ({ on }) => {
+    wanted = on === true;
+    if (!wanted) {
+      queue.length = 0;
+      dropped = 0;
+    } else if (queue.length) timer ??= setTimeout(flush, 250);
+    return {};
   };
 
   const dataProp = (object, key) => {
@@ -120,9 +131,10 @@
     }
   };
 
-  cf.consoleHook = { format, record };
+  cf.consoleHook = { format, record, enable };
   const page = window.wrappedJSObject;
   if (!page) return;
+  browser.runtime.sendMessage({ type: "console.query" }).then((reply) => enable({ on: reply?.on === true }), () => enable({ on: false }));
 
   const levels = ["log", "info", "warn", "error", "debug"];
   // A forwarder installed by an earlier injection dies with its sandbox, so the page's own functions are kept on the console itself for later injections to find.
@@ -139,7 +151,7 @@
     const original = originals[level];
     exportFunction(function consoleProxy(...args) {
       try {
-        record(level, args.map(format).join(" "));
+        if (wanted !== false) record(level, args.map(format).join(" "));
       } catch {}
       try {
         return original.call(this, ...args);

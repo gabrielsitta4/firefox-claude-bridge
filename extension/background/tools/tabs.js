@@ -3,7 +3,9 @@ import { framesSettled, tabShowing, waitForNavigation } from "../navigation.js";
 const NAVIGATION_TIMEOUT_MS = 15_000;
 const HAS_SCHEME = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:about|data|javascript|view-source|moz-extension|file):)/i;
 
-export const withScheme = (url) => (HAS_SCHEME.test(url) ? url : `https://${url}`);
+const LOCAL_HOST = /^(?:localhost|[^/:?#]+\.localhost|127(?:\.\d{1,3}){3}|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|\[::1\])(?=[:/?#]|$)/i;
+
+export const withScheme = (url) => (HAS_SCHEME.test(url) ? url : `${LOCAL_HOST.test(url) ? "http" : "https"}://${url}`);
 
 export function tabTools({ api, sessions }) {
   return {

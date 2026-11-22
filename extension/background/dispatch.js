@@ -1,6 +1,6 @@
 import { STOPPED_MESSAGE } from "./control.js";
 
-export function createDispatcher({ tools, sessions, activity, control, dialogs, send, recorder = null }) {
+export function createDispatcher({ tools, sessions, activity, control, dialogs, send, recorder = null, presence = null }) {
   const tabQueues = new Map();
 
   function enqueue(tabId, signal, fn) {
@@ -28,6 +28,7 @@ export function createDispatcher({ tools, sessions, activity, control, dialogs, 
       return enqueue(tabId, signal, async () => {
         if (signal.aborted) throw new Error(STOPPED_MESSAGE);
         const tab = await sessions.ownedTab(sessionId, tabId);
+        presence?.track(tab.id);
         await sessions.activate(tab);
         activity.start(tab.id);
         try {

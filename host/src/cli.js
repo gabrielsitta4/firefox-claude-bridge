@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { install, uninstall } from "./install.js";
+import { MCP_NAME, install, uninstall } from "./install.js";
 import { runMcpServer } from "./mcp-server.js";
 import { PACKAGE_VERSION, isMain } from "./paths.js";
 
@@ -25,10 +25,10 @@ export function parseArgs(argv) {
 
 export function formatInstall({ appDir, manifestPath, claudeStatus, claudeError, claudeCommand, mcpConfig, warnings = [] }) {
   const claude = {
-    registered: 'Claude Code: registered the "firefox" MCP server.',
+    registered: `Claude Code: registered the "${MCP_NAME}" MCP server.`,
     "not-found": `Claude Code: \`claude\` was not found on PATH. Register the server with:\n  ${claudeCommand}`,
     skipped: `Claude Code: skipped (--no-claude). Register the server with:\n  ${claudeCommand}`,
-    failed: `Claude Code: registering the "firefox" MCP server failed (${claudeError}). Register it with:\n  ${claudeCommand}`,
+    failed: `Claude Code: registering the "${MCP_NAME}" MCP server failed (${claudeError}). Register it with:\n  ${claudeCommand}`,
   }[claudeStatus];
   return [
     `Installed Claude Bridge for Firefox ${PACKAGE_VERSION}`,

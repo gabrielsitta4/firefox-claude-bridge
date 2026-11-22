@@ -27,8 +27,8 @@ const grouped = async () => (await zen) || (await readSettings(api)).useTabGroup
 const sessions = createSessions(api, { grouped, onLoaded: (sessionId) => { presence.refreshSession(sessionId).catch(() => {}); } });
 const activity = createActivity({ api, content });
 const capture = createCapture({ api, content });
-const presence = createPresence({ api, content, sessions });
 const store = createLogStore();
+const presence = createPresence({ api, content, sessions, logs: installLogListeners(api, store) });
 const dialogs = createDialogLog();
 const images = createImageStore();
 const recorder = createRecorder({ capture });
@@ -41,7 +41,6 @@ const control = createControl({
     return presence.refreshTabs(tabs);
   },
 });
-installLogListeners(api, store);
 presence.install();
 
 api.tabs.onCreated.addListener((tab) => {
@@ -59,6 +58,7 @@ api.runtime.onMessage.addListener((msg, sender) => {
     }).catch(() => {});
   }
   if (msg?.type === "dialogs.query") return presence.dialogsEnabled(sender.tab).then((on) => ({ on }));
+  if (msg?.type === "console.query") return presence.consoleEnabled(sender.tab).then((on) => ({ on }));
   if (msg?.type === "indicator.query") return presence.stateFor(sender.tab).then((state) => ({ state }));
   if (msg?.type === "control") {
     sessions.sessionOfTab(sender.tab).then((sessionId) => {
@@ -79,5 +79,5 @@ const tools = {
 };
 
 let native = null;
-const dispatch = createDispatcher({ tools, sessions, activity, control, dialogs, recorder, send: (msg) => native.send(msg) });
+const dispatch = createDispatcher({ tools, sessions, activity, control, dialogs, recorder, presence, send: (msg) => native.send(msg) });
 native = connectNative({ api, name: "firefox_claude_bridge", onMessage: dispatch });
