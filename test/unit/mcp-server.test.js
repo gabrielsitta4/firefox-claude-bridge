@@ -8,7 +8,8 @@ import { PassThrough } from "node:stream";
 import { encode, onMessages } from "../../host/src/framing.js";
 import { BridgeClient, CALL_TIMEOUT_MS, GIF_EXPORT_TIMEOUT_MS, NOT_CONNECTED_MESSAGE, SCRIPT_TIMEOUT_MS, callTimeout, callTool, createBrowserPicker } from "../../host/src/mcp-server.js";
 import { startNativeHost } from "../../host/src/native-host.js";
-import { TOOLS } from "../../host/src/tools.js";
+import { MAX_FRAME_BYTES } from "../../host/src/framing.js";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, TOOLS } from "../../host/src/tools.js";
 import { tempAddress } from "./helpers/address.js";
 
 const ok = (text) => ({ content: [{ type: "text", text }], isError: false });
@@ -73,15 +74,26 @@ test("file_upload reads files into base64 with names and mime types", async () =
   assert.deepEqual(bridge.calls[0].args, { tabId: 1, ref: "ref_1", files: [{ name: "note.txt", mimeType: "text/plain", base64: Buffer.from("hello").toString("base64") }] });
 });
 
-test("file_upload rejects directories and totals over 10 MB", async () => {
+test("file_upload rejects directories and totals over the upload limit", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cfb-upload-"));
   const big = path.join(dir, "big.bin");
   fs.writeFileSync(big, "");
-  fs.truncateSync(big, 10 * 1024 * 1024 + 1);
+  fs.truncateSync(big, MAX_UPLOAD_BYTES + 1);
   const bridge = fakeBridge(() => ok("uploaded"));
   await assert.rejects(callTool(bridge, "file_upload", { tabId: 1, ref: "ref_1", paths: [dir] }), /is not a regular file/);
-  await assert.rejects(callTool(bridge, "file_upload", { tabId: 1, ref: "ref_1", paths: [big] }), /exceeds 10 MB/);
+  await assert.rejects(callTool(bridge, "file_upload", { tabId: 1, ref: "ref_1", paths: [big] }), new RegExp(`exceeds ${MAX_UPLOAD_MB} MB`));
   assert.equal(bridge.calls.length, 0);
+});
+
+test("file_upload sends a 14 MB file, and the largest upload still fits in one frame as base64", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cfb-upload-"));
+  const file = path.join(dir, "mod.zip");
+  fs.writeFileSync(file, Buffer.alloc(14 * 1024 * 1024, 7));
+  const bridge = fakeBridge(() => ok("uploaded"));
+  await callTool(bridge, "file_upload", { tabId: 1, ref: "ref_1", paths: [file] });
+  assert.equal(Buffer.from(bridge.calls[0].args.files[0].base64, "base64").length, 14 * 1024 * 1024);
+  assert.ok(Math.ceil(MAX_UPLOAD_BYTES / 3) * 4 + 1024 * 1024 < MAX_FRAME_BYTES);
+  assert.match(TOOLS.find((t) => t.name === "file_upload").description, new RegExp(`up to ${MAX_UPLOAD_MB} MB`));
 });
 
 async function fakeHost(socketPath, onCall, onHello = () => {}) {

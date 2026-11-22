@@ -47,7 +47,7 @@ export function renderTree(nodes, { maxChars = 50_000, truncatedNodes = false, f
   if (!nodes.length) return "(no elements matched)";
   const text = truncateAtLine(nodes.map(renderNode).join("\n"), maxChars, "Pass a larger max_chars, or use ref_id or a smaller depth to focus.");
   if (!truncatedNodes) return text;
-  return `${text}\n[truncated at 10000 elements — use ${focused ? "a smaller depth or a more specific ref_id" : "ref_id or a smaller depth"} to focus]`;
+  return `${text}\n[truncated at ${nodes.length} elements — use ${focused ? "a smaller depth or a more specific ref_id" : "ref_id or a smaller depth"} to focus]`;
 }
 
 const tokenize = (text) => String(text ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((t) => t && !STOPWORDS.has(t));

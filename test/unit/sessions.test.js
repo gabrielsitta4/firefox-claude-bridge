@@ -185,6 +185,21 @@ test("calls before a window exists explain how to create one", async () => {
   await assert.rejects(sessions.createTab(ID), { message: NO_SESSION_MESSAGE });
 });
 
+test("createIfEmpty opens a tab in the session's group again after all its tabs were closed", async () => {
+  const { api, tabs, addWindow } = fakeApi();
+  addWindow({ focused: true });
+  const sessions = createSessions(api, { grouped: true });
+  const first = await sessions.context(ID, { createIfEmpty: true });
+  await api.tabs.remove(first.availableTabs.map((t) => t.tabId));
+  assert.deepEqual((await sessions.context(ID)).availableTabs, []);
+  const again = await sessions.context(ID, { createIfEmpty: true });
+  assert.equal(again.availableTabs.length, 1);
+  assert.equal(again.windowId, first.windowId);
+  const [{ tabId }] = again.availableTabs;
+  assert.notEqual(tabs.get(tabId).groupId, -1);
+  await sessions.ownedTab(ID, tabId);
+});
+
 test("createTab opens an active tab in the session's window and group", async () => {
   const { api, tabs } = fakeApi();
   const sessions = createSessions(api);

@@ -8,14 +8,13 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { coerceArgs } from "./coerce.js";
 import { bridgeProof, encode, onMessages } from "./framing.js";
 import { PACKAGE_VERSION, bridgeAddresses, bridgeKey, isMain, verifySocketDir } from "./paths.js";
-import { TOOLS, TOOL_BY_NAME } from "./tools.js";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, TOOLS, TOOL_BY_NAME } from "./tools.js";
 
 export const CALL_TIMEOUT_MS = 30_000;
 export const SCRIPT_TIMEOUT_MS = 120_000;
 export const GIF_EXPORT_TIMEOUT_MS = 180_000;
 export const BATCH_TIMEOUT_MS = 90_000;
 export const HANDSHAKE_TIMEOUT_MS = 5_000;
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const PROBE_TIMEOUT_MS = 5_000;
 export const RECONNECT_WAIT_MS = 10_000;
 const RECONNECT_POLL_MS = 250;
@@ -281,7 +280,7 @@ async function withFileContents({ paths, ...rest }) {
     const stat = await fsp.stat(resolved);
     if (!stat.isFile()) throw new Error(`file_upload: ${resolved} is not a regular file`);
     total += stat.size;
-    if (total > MAX_UPLOAD_BYTES) throw new Error("file_upload: total size exceeds 10 MB");
+    if (total > MAX_UPLOAD_BYTES) throw new Error(`file_upload: total size exceeds ${MAX_UPLOAD_MB} MB`);
     files.push({
       name: path.basename(resolved),
       mimeType: MIME_TYPES[path.extname(resolved).toLowerCase()] ?? "application/octet-stream",

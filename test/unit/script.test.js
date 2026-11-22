@@ -67,6 +67,15 @@ test("long results are cut with a note", async () => {
   assert.match(text, /\[Result truncated at 100000 of 100005 characters\]$/);
 });
 
+test("the word await inside quotes or comments keeps the value of the last statement", async () => {
+  assert.deepEqual(await evaluateInPage('var s = "await x"; 5'), { value: "5" });
+  assert.deepEqual(await evaluateInPage("var t = 'await'; t.length"), { value: "5" });
+  assert.deepEqual(await evaluateInPage("// await later\nvar u = 2; u * 3"), { value: "6" });
+  assert.deepEqual(await evaluateInPage("/* await */ var v = 4; v + 1"), { value: "5" });
+  assert.deepEqual(await evaluateInPage("var w = 'it\\'s'; var x = 'await'; x.length"), { value: "5" });
+  assert.deepEqual(await evaluateInPage("`${await Promise.resolve('t')}`"), { value: "t" });
+});
+
 test("code with await before a failing part runs only once", async () => {
   globalThis.__runs = 0;
   assert.deepEqual(await evaluateInPage("globalThis.__runs++; await (async () => globalThis.__runs)()"), { value: "undefined" });

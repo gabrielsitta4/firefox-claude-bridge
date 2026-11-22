@@ -350,7 +350,7 @@
     return {};
   }
 
-  const BUTTONS = { left: [0, 1], middle: [1, 4], right: [2, 2] };
+  const BUTTONS = { left: [0, 1], right: [2, 2] };
   const NON_BUBBLING = new Set(["mouseenter", "mouseleave", "pointerenter", "pointerleave"]);
   const hovered = new WeakMap();
 
@@ -485,18 +485,16 @@
       const link = event.composedPath().find((n) => (n.tagName === "A" || n.tagName === "AREA") && n.hasAttribute("href"));
       if (!link) return;
       const target = (link.getAttribute("target") || "").toLowerCase();
-      const newTab = event.type === "auxclick" || flags.ctrlKey || flags.metaKey || (target !== "" && !["_self", "_parent", "_top"].includes(target));
+      const newTab = flags.ctrlKey || flags.metaKey || (target !== "" && !["_self", "_parent", "_top"].includes(target));
       if (!newTab) return;
       event.preventDefault();
       if (!urls.length) urls.push(link.href);
     };
     win.addEventListener("click", onClick);
-    win.addEventListener("auxclick", onClick);
     return {
       urls,
       stop() {
         win.removeEventListener("click", onClick);
-        win.removeEventListener("auxclick", onClick);
       },
     };
   }
@@ -518,7 +516,6 @@
         fire(el, "pointerup", at.x, at.y, { ...flags, button: buttonIndex, buttons: 0, detail: i });
         fire(el, "mouseup", at.x, at.y, { ...flags, button: buttonIndex, buttons: 0, detail: i });
         if (button === "left") fire(el, "click", at.x, at.y, { ...flags, button: 0, buttons: 0, detail: i });
-        else if (button === "middle") fire(el, "auxclick", at.x, at.y, { ...flags, button: 1, buttons: 0, detail: i });
         if (button === "left" && i === 2) fire(el, "dblclick", at.x, at.y, { ...flags, button: 0, buttons: 0, detail: 2 });
       }
       if (button === "right") fire(el, "contextmenu", at.x, at.y, { ...flags, button: 2, buttons: 0 });

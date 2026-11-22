@@ -1,3 +1,5 @@
+export const MAX_UPLOAD_MB = 40;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 const tabId = { type: "integer", description: "ID of a tab in this session's tab group or window (see tabs_context_mcp)." };
 const point = (description) => ({ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2, description });
 
@@ -150,7 +152,7 @@ export const TOOLS = [
   },
   {
     name: "file_upload",
-    description: 'Put local files into an <input type="file"> identified by ref, as if the user had picked them. Do not click file inputs: the native file picker cannot be operated. Paths are read by the MCP server (relative paths resolve against its working directory); total size up to 10 MB.',
+    description: `Put local files into an <input type="file"> identified by ref, as if the user had picked them. Do not click file inputs: the native file picker cannot be operated. Paths are read by the MCP server (relative paths resolve against its working directory); total size up to ${MAX_UPLOAD_MB} MB.`,
     inputSchema: { type: "object", properties: { paths: { type: "array", items: { type: "string" }, minItems: 1 }, ref: { type: "string" }, tabId }, required: ["paths", "ref", "tabId"] },
   },
   {

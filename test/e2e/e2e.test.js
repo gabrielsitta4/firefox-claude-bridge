@@ -1,6 +1,8 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { STOPPED_MESSAGE } from "../../extension/background/control.js";
@@ -92,6 +94,16 @@ describe("tabs and navigation", () => {
     const r = await h.call("navigate", { tabId, url: "about:blank" });
     assert.equal(r.isError, true);
     assert.match(textOf(r), /Valid tab IDs: \d+/);
+  });
+
+  test("createIfEmpty opens a tab again after every session tab was closed", async () => {
+    await openTab("/basic.html");
+    for (const { tabId } of JSON.parse(textOf(await h.call("tabs_context_mcp"))).availableTabs) await h.call("tabs_close_mcp", { tabId });
+    assert.deepEqual(JSON.parse(textOf(await h.call("tabs_context_mcp"))).availableTabs, []);
+    const ctx = JSON.parse(textOf(await h.call("tabs_context_mcp", { createIfEmpty: true })));
+    assert.equal(ctx.availableTabs.length, 1);
+    const nav = await h.call("navigate", { tabId: ctx.availableTabs[0].tabId, url: `${h.fixtures.a}/basic.html` });
+    assert.equal(nav.isError, false, textOf(nav));
   });
 
   test("resize_window leaves the user's window alone", async () => {
@@ -410,6 +422,11 @@ describe("javascript_tool", () => {
     assert.equal(textOf(await js(tabId, "[...document.querySelectorAll('li.item')].map((li) => li.textContent)")), '["one","two"]');
   });
 
+  test("the word await inside a string keeps the value of the last statement", async () => {
+    const tabId = await openTab("/script.html");
+    assert.equal(textOf(await js(tabId, 'var s = "await x"; 5')), "5");
+  });
+
   test("awaits promises, accepts top-level await and fetches from the page", async () => {
     const tabId = await openTab("/script.html");
     assert.equal(textOf(await js(tabId, "(async () => (await fetch('/api/ping')).status)()")), "200");
@@ -488,6 +505,18 @@ describe("file_upload and browser_batch", () => {
     const sample = fileURLToPath(new URL("./pages/upload-sample.txt", import.meta.url));
     assert.match(textOf(await h.call("file_upload", { tabId, ref, paths: [sample] })), /^Uploaded 1 file\(s\) to ref_\d+: upload-sample\.txt$/);
     assert.match(textOf(await h.call("get_page_text", { tabId })), /upload-sample\.txt 13 text\/plain/);
+  });
+
+  test("file_upload carries a 14 MB file byte for byte", async () => {
+    const tabId = await openTab("/upload.html");
+    const ref = /button "Attachment" \[(ref_\d+)\]/.exec(textOf(await h.call("read_page", { tabId })))[1];
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cfb-e2e-")), "mod.zip");
+    const bytes = randomBytes(14 * 1024 * 1024);
+    fs.writeFileSync(file, bytes);
+    assert.match(textOf(await h.call("file_upload", { tabId, ref, paths: [file] })), /^Uploaded 1 file\(s\) to ref_\d+: mod\.zip$/);
+    const digest = "(async () => { const f = document.querySelector('input[type=file]').files[0]; const h = await crypto.subtle.digest('SHA-256', await f.arrayBuffer()); return f.size + ' ' + [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); })()";
+    const page = textOf(await h.call("javascript_tool", { tabId, action: "javascript_exec", text: digest }));
+    assert.equal(page, `${bytes.length} ${createHash("sha256").update(bytes).digest("hex")}`);
   });
 
   test("upload_image puts a screenshot into a file input and drops it on a drop zone", async () => {

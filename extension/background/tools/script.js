@@ -39,8 +39,9 @@ export async function evaluateInPage(code) {
     }
   };
   const globalEval = (source) => (0, eval)(source);
+  const outsideQuotesAndComments = code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, " ");
   const start = () => {
-    if (/\bawait\b/.test(code)) {
+    if (/\bawait\b/.test(outsideQuotesAndComments)) {
       const expression = code.replace(/[\s;]+$/, "");
       for (const source of [`(async () => (${expression}\n))()`, `(async () => {${code}\n})()`]) {
         try {

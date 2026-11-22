@@ -150,6 +150,15 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
     return rec;
   }
 
+  async function openTab(rec) {
+    const tab = await api.tabs.create({ windowId: rec.main, url: "about:blank", active: !rec.grouped });
+    if (!(await joinGroup(rec, [tab.id])) && rec.grouped) {
+      await api.tabs.remove(tab.id).catch(() => {});
+      throw new Error("The new tab could not join this session's tab group.");
+    }
+    return tab;
+  }
+
   function recordOfTab(tab) {
     for (const rec of records.values()) if (owns(rec, tab)) return rec;
     return null;
@@ -166,7 +175,8 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
         if (!creating.has(sessionId)) creating.set(sessionId, create(sessionId).finally(() => creating.delete(sessionId)));
         rec = await creating.get(sessionId);
       }
-      const tabs = await tabsOf(rec);
+      let tabs = await tabsOf(rec);
+      if (!tabs.length && createIfEmpty) tabs = [await openTab(rec)];
       rec.known = new Set(tabs.map((t) => t.id));
       return { availableTabs: tabs.map((t) => ({ tabId: t.id, title: t.title, url: t.url })), windowId: rec.main };
     },
@@ -174,12 +184,7 @@ export function createSessions(api, { onLoaded = () => {}, grouped = false } = {
     async createTab(sessionId) {
       const rec = await find(sessionId);
       if (!rec) throw new Error(NO_SESSION_MESSAGE);
-      const tab = await api.tabs.create({ windowId: rec.main, url: "about:blank", active: !rec.grouped });
-      if (!(await joinGroup(rec, [tab.id])) && rec.grouped) {
-        await api.tabs.remove(tab.id).catch(() => {});
-        throw new Error("The new tab could not join this session's tab group.");
-      }
-      return tab;
+      return openTab(rec);
     },
 
     async ownedTab(sessionId, tabId) {

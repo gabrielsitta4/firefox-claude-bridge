@@ -26,7 +26,7 @@ Install the `.xpi` from `web-ext-artifacts/` through `about:addons`, gear menu, 
 
 `tabs_context_mcp`, `tabs_create_mcp`, `tabs_close_mcp`, `navigate`, `computer`, `read_page`, `find`, `form_input`, `get_page_text`, `javascript_tool`, `read_console_messages`, `read_network_requests`, `resize_window`, `file_upload`, `upload_image`, `gif_creator`, `browser_batch`, `list_connected_browsers`, `select_browser`, `switch_browser`.
 
-Each Claude Code session gets its own Firefox window and can only touch tabs in it. A second Firefox profile with the add-on serves its own socket, and `select_browser` moves a session to it.
+Each Claude Code session works in its own tab group in the window you are using and can only touch tabs in it. The add-on options can give each session a window of its own instead. A second Firefox profile with the add-on serves its own socket, and `select_browser` moves a session to it.
 
 Not possible in Firefox: OS-level input (CSS `:hover`, native `<select>` popups and file pickers, sites that only accept trusted events) and the Chrome extension's shortcuts, which depend on its side panel.
 
