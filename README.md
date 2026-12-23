@@ -1,26 +1,44 @@
 # firefox-claude-bridge
 
+[![Firefox](https://img.shields.io/badge/Firefox-140%2B-ff7139?style=for-the-badge)](https://www.mozilla.org/firefox/)
+[![Node](https://img.shields.io/badge/Node-22%2B-5fa04e?style=for-the-badge)](https://nodejs.org/)
+[![Version](https://img.shields.io/github/v/release/gabrielsitta4/firefox-claude-bridge?label=version&color=54a3d8&style=for-the-badge)](https://github.com/gabrielsitta4/firefox-claude-bridge/releases)
+[![License](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)](LICENSE)
+
 Firefox add-on and local MCP bridge that let Claude Code drive Firefox: tabs, clicks, typing, page reading, forms, screenshots, JavaScript in the page, file and image uploads, console and network logs, and GIF recordings of what it did.
 
-Fork of [Claude Code Bridge for Firefox](https://github.com/llyfn/claude-in-firefox) 0.4.0 by llyfn (MIT). It adds `javascript_tool`, `upload_image`, `gif_creator` and browser selection, and uses the tool names of the Claude in Chrome extension so prompts written for it work here. It is signed as an unlisted add-on for personal use and is not on addons.mozilla.org.
+![A session filling in a form](screenshots/demo.gif)
+
+The GIF above was recorded with the `gif_creator` tool. Each session works in its own tab group, and the page shows a Stop button while it is in use:
+
+![A session tab group in Firefox](screenshots/session.png)
+
+Fork of [Claude Code Bridge for Firefox](https://github.com/llyfn/claude-in-firefox) 0.4.0 by llyfn (MIT). It adds `javascript_tool`, `upload_image`, `gif_creator` and browser selection, and uses the tool names of the Claude in Chrome extension so prompts written for it work here. It is not on addons.mozilla.org: the signed add-on is in this repository's releases. Not affiliated with Anthropic or Mozilla.
 
 ## Install
 
 Needs Firefox 140 or newer and Node 22 or newer.
 
-```bash
-npm install
-npm run install-host      # registers the native host and adds the open-claude-in-firefox MCP server to Claude Code
-```
+1. Clone this repository and install the host:
 
-The add-on must be signed before Firefox will keep it installed. Bump `version` in `extension/manifest.json` and `package.json`, then:
+   ```bash
+   git clone https://github.com/gabrielsitta4/firefox-claude-bridge.git
+   cd firefox-claude-bridge
+   npm install
+   npm run install-host      # registers the native host and adds the open-claude-in-firefox MCP server to Claude Code
+   ```
+
+2. Download the `.xpi` from [Releases](https://github.com/gabrielsitta4/firefox-claude-bridge/releases) and install it through `about:addons`, gear menu, "Install Add-on From File".
+
+Run `npm run install-host` again after changing anything under `host/src`.
+
+### Signing your own build
+
+Firefox only keeps signed add-ons installed. To install a changed version, set your own add-on id in `extension/manifest.json` and `host/src/paths.js`, bump `version` in the manifest and in `package.json`, and sign it with your [addons.mozilla.org API key](https://addons.mozilla.org/developers/addon/api/key/) in `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`:
 
 ```bash
-set -a; . ~/.config/amo/credentials; set +a
 npx web-ext sign --channel=unlisted --source-dir extension --artifacts-dir web-ext-artifacts
 ```
-
-Install the `.xpi` from `web-ext-artifacts/` through `about:addons`, gear menu, "Install Add-on From File". Run `npm run install-host` again after changing anything under `host/src`.
 
 ## Tools
 
